@@ -25,7 +25,7 @@ npm run new run pong-in-one-file claude-opus-5-5 claude-code
 ```
 
 - **challenge** = one prompt + a 3-5 criterion rubric (`src/content/challenges/<slug>.mdx`)
-- **run** = one model × harness attempt, scored 0-5 per rubric key (`src/content/runs/<challenge>/<model>--<harness>.md`)
+- **run** = one model × harness attempt, scored 0-10 per rubric key (`src/content/runs/<challenge>/<model>--<harness>.md`)
 - models and harnesses are registered in `src/content/models.yaml` and `src/content/harnesses.yaml`
 - media → `public/media/<challenge>/<run>/`, playable builds → `public/play/<challenge>/<run>/index.html`
 

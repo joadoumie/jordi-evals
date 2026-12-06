@@ -1,0 +1,111 @@
+---
+import { render } from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import Media from '../../../components/Media.astro';
+import { loadChallenges, loadRuns, type RunView } from '../../../lib/data';
+import { day, fmt, ordinal, MAX } from '../../../lib/scores';
+import { url } from '../../../lib/url';
+
+export async function getStaticPaths() {
+  const runs = await loadRuns();
+  return runs.map((run) => ({ params: { challenge: run.challenge.id, pair: run.pair }, props: { run } }));
+}
+
+interface Props { run: RunView }
+const { run } = Astro.props;
+const { entry, challenge: c, model, harness } = run;
+const d = entry.data;
+const { Content } = await render(entry);
+
+const all = await loadChallenges();
+const view = all.find((v) => v.entry.id === c.id)!;
+const field = view.runs.length;
+const lead = run.place === 1 && field > 1;
+
+const visual = d.artifacts.filter((a) => ['game', 'video', 'youtube', 'image'].includes(a.type));
+const [hero, ...restVisual] = visual;
+const game = d.artifacts.find((a) => a.type === 'game');
+const youtube = d.artifacts.find((a) => a.type === 'youtube');
+const files = d.artifacts.filter((a) => ['repo', 'link', 'model3d'].includes(a.type));
+const name = `${model.data.name} × ${harness.data.name}`;
+
+// the same pair on other tests, plus the runs ranked just above and below
+const elsewhere = all.flatMap((v) => v.runs).filter((r) => r.pair === run.pair && r.challenge.id !== c.id);
+const above = view.runs[run.place - 2];
+const below = view.runs[run.place];
+
+const statsRow = [
+  d.stats.minutes != null && { k: 'time', v: `${d.stats.minutes} min` },
+  d.stats.costUsd != null && { k: 'cost', v: `$${d.stats.costUsd.toFixed(2)}` },
+  d.stats.tokens != null && { k: 'tokens', v: d.stats.tokens.toLocaleString('en-US') },
+  d.stats.interventions != null && { k: 'nudges', v: String(d.stats.interventions) },
+].filter(Boolean) as { k: string; v: string }[];
+---
+<Base title={`${name}, ${view.label}`} description={d.verdict} back={{ href: url('/'), label: 'all scores' }}>
+  {c.data.example && (
+    <p class="banner"><b>example</b>format demo. the models, harness, and scores here are made up.</p>
+  )}
+
+  <section class="detail">
+    <div>
+      {hero ? <Media a={hero} title={name} /> : <div class="media"><span class="empty">no picture for this one</span></div>}
+    </div>
+    <div>
+      <h1 class="who">{model.data.name} <span class="h">{harness.data.name}</span></h1>
+      <p class="test"><a href={view.href}>{c.data.title}</a> <span>· {ordinal(run.place)} of {field}</span></p>
+      <p class:list={['score', { lead }]}>{fmt(run.total)}<small>/{MAX}</small></p>
+      <p class="summary">{d.verdict}</p>
+      <p class="meta">{day(d.date)}{statsRow.map((s) => ` · ${s.v}${s.k === 'nudges' ? ' nudges' : ''}`).join('')}</p>
+      <div class="actions">
+        {game && <a class="action" href={url(game.src)} target="_blank" rel="noopener">play full screen <span>↗</span></a>}
+        {youtube && <a class="action" href={`https://www.youtube.com/watch?v=${youtube.id}`} target="_blank" rel="noopener">watch on youtube <span>↗</span></a>}
+        {files.map((a) =>
+          a.type === 'repo' ? <a class="action quiet" href={a.href} target="_blank" rel="noopener">repo <span>↗</span></a>
+          : a.type === 'link' ? <a class="action quiet" href={url(a.href)} target="_blank" rel="noopener">{a.label} <span>↗</span></a>
+          : a.type === 'model3d' ? <a class="action quiet" href={url(a.src)} download>download {a.src.split('.').pop()} <span>↓</span></a>
+          : null,
+        )}
+      </div>
+    </div>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2 class="h2">notes</h2>
+      <div class="prose"><Content /></div>
+      {restVisual.length > 0 && (
+        <div class="more-media">
+          {restVisual.map((a) => <figure><Media a={a} title={name} />{'caption' in a && a.caption && <figcaption class="meta">{a.caption}</figcaption>}</figure>)}
+        </div>
+      )}
+    </div>
+    <div>
+      <h2 class="h2">rubric</h2>
+      <div class="crit">
+        {c.data.rubric.map((k) => (
+          <div class="c">
+            <span class="k">{k.label}</span>
+            <span class="n">{d.scores[k.key]}</span>
+            <span class="track"><i style={`width:${(d.scores[k.key] / MAX) * 100}%`}></i></span>
+            <span class="d">{k.desc}</span>
+          </div>
+        ))}
+      </div>
+      {statsRow.length > 0 && (
+        <div class="stats">
+          {statsRow.map((s) => <div><span class="meta">{s.k}</span><b>{s.v}</b></div>)}
+        </div>
+      )}
+    </div>
+  </section>
+
+  <nav class="more" aria-label="related runs">
+    <div>
+      {elsewhere.map((r) => <a href={r.href}>{r.challenge.data.short ?? r.challenge.data.title} <b>{fmt(r.total)}</b></a>)}
+    </div>
+    <div>
+      {above && <a href={above.href}>← {ordinal(above.place)} · {above.model.data.name} {above.harness.data.name} <b>{fmt(above.total)}</b></a>}
+      {below && <a href={below.href}>{ordinal(below.place)} · {below.model.data.name} {below.harness.data.name} <b>{fmt(below.total)}</b> →</a>}
+    </div>
+  </nav>
+</Base>

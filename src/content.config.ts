@@ -30,6 +30,8 @@ const challenges = defineCollection({
   loader: glob({ pattern: '*.{md,mdx}', base: './src/content/challenges' }),
   schema: z.object({
     title: z.string(),
+    // short label for the scoreboard's test selector; falls back to title
+    short: z.string().optional(),
     summary: z.string(),
     category: z.enum(CATEGORIES),
     status: z.enum(STATUSES),
@@ -54,7 +56,7 @@ const artifact = z.discriminatedUnion('type', [
   z.object({ type: z.literal('video'), src: z.string(), poster: z.string().optional(), caption: z.string().optional() }),
   z.object({ type: z.literal('youtube'), id: z.string(), caption: z.string().optional() }),
   z.object({ type: z.literal('image'), src: z.string(), alt: z.string(), caption: z.string().optional() }),
-  z.object({ type: z.literal('game'), src: z.string(), caption: z.string().optional(), aspect: z.string().default('4 / 3') }),
+  z.object({ type: z.literal('game'), src: z.string(), poster: z.string().optional(), caption: z.string().optional(), aspect: z.string().default('16 / 9') }),
   z.object({ type: z.literal('repo'), href: z.url(), caption: z.string().optional() }),
   z.object({ type: z.literal('link'), href: z.string(), label: z.string(), caption: z.string().optional() }),
   z.object({ type: z.literal('model3d'), src: z.string(), caption: z.string().optional() }),
@@ -68,9 +70,12 @@ const runs = defineCollection({
     model: reference('models'),
     harness: reference('harnesses'),
     date: z.coerce.date(),
-    // One 0-5 score per rubric key of the challenge (checked in src/lib/data.ts).
-    scores: z.record(z.string(), z.number().min(0).max(5)),
+    // One 0-10 score per rubric key of the challenge (checked in src/lib/data.ts).
+    scores: z.record(z.string(), z.number().min(0).max(10)),
     verdict: z.string(),
+    // 16:9 thumbnail for the scoreboard and gallery. Defaults to the first
+    // image / video poster / game poster / youtube thumbnail in artifacts.
+    cover: z.string().optional(),
     stats: z
       .object({
         minutes: z.number().nonnegative().optional(),

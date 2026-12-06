@@ -1,32 +1,90 @@
 import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { mean, total } from './scores';
+import { url } from './url';
 
 export type Challenge = CollectionEntry<'challenges'>;
 export type Run = CollectionEntry<'runs'>;
 export type Model = CollectionEntry<'models'>;
 export type Harness = CollectionEntry<'harnesses'>;
+export type Artifact = Run['data']['artifacts'][number];
+
+export interface Cover {
+  src: string;
+  /** what clicking through gets you, shown as the badge on the thumbnail */
+  kind: 'play' | 'watch' | 'view';
+}
 
 export interface RunView {
   entry: Run;
-  /** anchor on the challenge page, e.g. "claude-opus-5-5--claude-code" */
-  anchor: string;
+  challenge: Challenge;
+  /** "<model>--<harness>", the run's filename and URL segment */
+  pair: string;
   model: Model;
   harness: Harness;
+  /** mean of rubric scores, 0-10 */
   total: number;
+  /** 1-based position within its challenge */
+  place: number;
+  href: string;
+  cover: Cover | null;
 }
 
 export interface ChallengeView {
   entry: Challenge;
+  label: string;
+  href: string;
   runs: RunView[];
-  best: RunView | null;
+}
+
+export interface PairView {
+  pair: string;
+  model: Model;
+  harness: Harness;
+  runs: RunView[];
+  /** mean of this pair's run totals across the challenges it ran */
+  total: number;
+  best: RunView;
 }
 
 let cache: Promise<ChallengeView[]> | null = null;
 
-/** All challenges with their runs joined, validated, and sorted (newest first). */
+/** All challenges with their runs joined, validated, and ranked (newest challenge first). */
 export function loadChallenges(): Promise<ChallengeView[]> {
   cache ??= build();
   return cache;
+}
+
+export async function loadRuns(): Promise<RunView[]> {
+  return (await loadChallenges()).flatMap((c) => c.runs);
+}
+
+/** Overall ranking: one row per model × harness pair. */
+export async function loadPairs(): Promise<PairView[]> {
+  const byPair = new Map<string, RunView[]>();
+  for (const r of await loadRuns()) byPair.set(r.pair, [...(byPair.get(r.pair) ?? []), r]);
+  return [...byPair.entries()]
+    .map(([pair, runs]) => {
+      const best = [...runs].sort((a, b) => b.total - a.total)[0];
+      return { pair, model: best.model, harness: best.harness, runs, best, total: mean(runs.map((r) => r.total))! };
+    })
+    .sort((a, b) => b.total - a.total || a.pair.localeCompare(b.pair));
+}
+
+export function coverOf(r: Run): Cover | null {
+  const d = r.data;
+  const kindFromArtifacts: Cover['kind'] = d.artifacts.some((a) => a.type === 'game')
+    ? 'play'
+    : d.artifacts.some((a) => a.type === 'video' || a.type === 'youtube')
+      ? 'watch'
+      : 'view';
+  if (d.cover) return { src: url(d.cover), kind: kindFromArtifacts };
+  for (const a of d.artifacts) {
+    if (a.type === 'game' && a.poster) return { src: url(a.poster), kind: 'play' };
+    if (a.type === 'video' && a.poster) return { src: url(a.poster), kind: 'watch' };
+    if (a.type === 'youtube') return { src: `https://i.ytimg.com/vi/${a.id}/hqdefault.jpg`, kind: 'watch' };
+    if (a.type === 'image') return { src: url(a.src), kind: 'view' };
+  }
+  return null;
 }
 
 async function build(): Promise<ChallengeView[]> {
@@ -36,15 +94,15 @@ async function build(): Promise<ChallengeView[]> {
   const views: ChallengeView[] = [];
   for (const c of challenges) {
     const keys = c.data.rubric.map((r) => r.key);
-    const mine: RunView[] = [];
+    const mine: Omit<RunView, 'place'>[] = [];
 
     for (const r of runs.filter((r) => r.data.challenge.id === c.id)) {
       const where = `src/content/runs/${r.id}`;
       const [folder, file] = r.id.split('/');
-      const anchor = `${r.data.model.id}--${r.data.harness.id}`;
+      const pair = `${r.data.model.id}--${r.data.harness.id}`;
 
       if (folder !== c.id) errors.push(`${where}: lives in "${folder}/" but says challenge: ${c.id}`);
-      if (file !== anchor) errors.push(`${where}: filename should be "${anchor}.md" to match its model/harness`);
+      if (file !== pair) errors.push(`${where}: filename should be "${pair}.md" to match its model/harness`);
 
       const got = Object.keys(r.data.scores).sort();
       const missing = keys.filter((k) => !(k in r.data.scores));
@@ -63,46 +121,30 @@ async function build(): Promise<ChallengeView[]> {
       if (!harness) errors.push(`${where}: unknown harness "${r.data.harness.id}" (add it to src/content/harnesses.yaml)`);
       if (!model || !harness) continue;
 
-      mine.push({ entry: r, anchor, model, harness, total: total(r.data.scores, keys) });
+      mine.push({
+        entry: r,
+        challenge: c,
+        pair,
+        model,
+        harness,
+        total: total(r.data.scores, keys),
+        href: url(`/runs/${c.id}/${pair}/`),
+        cover: coverOf(r),
+      });
     }
 
-    mine.sort((a, b) => b.total - a.total || a.anchor.localeCompare(b.anchor));
-    views.push({ entry: c, runs: mine, best: mine[0] ?? null });
+    mine.sort((a, b) => b.total - a.total || a.pair.localeCompare(b.pair));
+    views.push({
+      entry: c,
+      label: c.data.short ?? c.data.title,
+      href: url(`/challenges/${c.id}/`),
+      runs: mine.map((r, i) => ({ ...r, place: i + 1 })),
+    });
   }
 
-  // Runs pointing at a challenge that doesn't exist are caught by reference() already.
   if (errors.length) throw new Error(`jordi-evals content errors:\n  - ${errors.join('\n  - ')}`);
 
   return views.sort(
     (a, b) => b.entry.data.date.getTime() - a.entry.data.date.getTime() || a.entry.id.localeCompare(b.entry.id),
   );
-}
-
-export interface MatrixCell {
-  mean: number;
-  runs: { challenge: Challenge; run: RunView }[];
-}
-
-/** Model × harness grid. Only models/harnesses that have at least one run appear. */
-export async function loadMatrix() {
-  const views = await loadChallenges();
-  const all = views.flatMap((v) => v.runs.map((run) => ({ challenge: v.entry, run })));
-
-  const models = uniq(all.map((x) => x.run.model), (m) => m.id);
-  const harnesses = uniq(all.map((x) => x.run.harness), (h) => h.id);
-
-  const cells = new Map<string, MatrixCell>();
-  for (const m of models) {
-    for (const h of harnesses) {
-      const hits = all.filter((x) => x.run.model.id === m.id && x.run.harness.id === h.id);
-      if (hits.length) cells.set(`${m.id}|${h.id}`, { mean: mean(hits.map((x) => x.run.total))!, runs: hits });
-    }
-  }
-  return { models, harnesses, cells };
-}
-
-function uniq<T>(xs: T[], key: (x: T) => string): T[] {
-  const seen = new Map<string, T>();
-  for (const x of xs) if (!seen.has(key(x))) seen.set(key(x), x);
-  return [...seen.values()].sort((a, b) => key(a).localeCompare(key(b)));
 }

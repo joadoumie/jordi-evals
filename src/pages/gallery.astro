@@ -1,0 +1,49 @@
+---
+import Base from '../layouts/Base.astro';
+import { loadChallenges } from '../lib/data';
+import { day, fmt } from '../lib/scores';
+
+const challenges = (await loadChallenges()).filter((c) => c.runs.length);
+const BADGE = { play: 'play', watch: 'watch', view: 'view' } as const;
+---
+<Base title="gallery" current="gallery" description="every game, render, and print the models made, exactly as they came out.">
+  <div class="intro">
+    <p class="lede">
+      every game, render, and print the models made for these tests, exactly as they came out.
+      play them in your browser, watch the renders, or grab the files.
+    </p>
+    {challenges.length > 1 && (
+      <div class="seg" role="group" aria-label="filter by test">
+        <button type="button" data-filter="all" aria-pressed="true">all</button>
+        {challenges.map((c) => <button type="button" data-filter={c.entry.id} aria-pressed="false">{c.label}</button>)}
+      </div>
+    )}
+  </div>
+
+  {challenges.length === 0 && <p class="meta" style="margin-top: 48px">nothing here yet.</p>}
+
+  {challenges.map((c) => (
+    <section class="lib-group" data-group={c.entry.id}>
+      <h2 class="lib-label">
+        <a href={c.href}>{c.entry.data.title}</a>
+        <span class="meta">{c.entry.data.category}{c.entry.data.example && ' · example'}</span>
+      </h2>
+      <div class="lib-grid">
+        {c.runs.map((r) => (
+          <article class="lib-card">
+            <a class="media" href={r.href}>
+              {r.cover ? <img src={r.cover.src} alt="" loading="lazy" /> : <span class="empty">no picture</span>}
+              {r.cover && <span class={`badge ${r.cover.kind}`}>{BADGE[r.cover.kind]}</span>}
+            </a>
+            <div class="who">
+              <a href={r.href}>{r.model.data.name}</a>
+              <span class:list={['v', { lead: r.place === 1 && c.runs.length > 1 }]}>{fmt(r.total)}</span>
+            </div>
+            <p class="lib-title">{r.harness.data.name}</p>
+            <p class="meta"><a href={r.href}>scored {day(r.entry.data.date)} →</a></p>
+          </article>
+        ))}
+      </div>
+    </section>
+  ))}
+</Base>

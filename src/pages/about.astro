@@ -1,53 +1,38 @@
 ---
 import Base from '../layouts/Base.astro';
-import SectionLabel from '../components/SectionLabel.astro';
-import { url } from '../lib/url';
 ---
-<Base title="method" description="how jordi-evals runs and scores challenges.">
-  <section class="shell" style="padding-top: 56px">
-    <div class="crumbs"><a href={url('/')}>~/evals</a> / method</div>
-    <h1 class="page-title"><span class="chev">&gt;</span>method</h1>
-    <p class="page-sub">how a run happens, and what the numbers mean. short version: it's my opinion, written down carefully.</p>
-  </section>
+<Base title="method" current="method" description="how jordi-evals runs and scores challenges.">
+  <header class="ch-head">
+    <h1 class="ch-title">method</h1>
+    <p class="lede">how a run happens, and what the numbers mean. short version: it's my opinion, written down carefully.</p>
+  </header>
 
-  <section class="shell">
-    <SectionLabel num="01" label="a run" />
+  <section class="split">
     <div class="prose">
-      <p>a <strong>challenge</strong> is one task with one prompt. a <strong>run</strong> is one model inside one harness attempting it. claude code, codex cli, and cursor are harnesses. the model is whatever's driving.</p>
+      <h2>a run</h2>
+      <p>a <strong>test</strong> is one task with one prompt. a <strong>run</strong> is one model inside one harness attempting it. claude code, codex cli, and cursor are harnesses. the model is whatever's driving.</p>
       <ul>
-        <li>every run gets the exact prompt shown on the challenge page, pasted verbatim.</li>
+        <li>every run gets the exact prompt shown on the test page, pasted verbatim.</li>
         <li>fresh environment each time: empty folder or clean blender file, no leftover context or memory files.</li>
-        <li>default settings for the harness unless the challenge says otherwise. if i change a setting, it's written in the run notes.</li>
+        <li>default harness settings unless the test says otherwise. if i change one, it's in the run notes.</li>
         <li>the timer starts when i hit enter and stops when the agent says it's done (or when i give up).</li>
       </ul>
-    </div>
-  </section>
 
-  <section class="shell">
-    <SectionLabel num="02" label="interventions" />
-    <div class="prose">
-      <p>anything i type after the first prompt is an <strong>intervention</strong>: pointing out a bug, saying "keep going", approving a plan it asked me about. they all count. the number shows up on every run as <code>nudges</code>, and most rubrics have an autonomy criterion that loses points for them.</p>
+      <h2>nudges</h2>
+      <p>anything i type after the first prompt counts as a nudge: pointing out a bug, saying "keep going", approving a plan it asked me about. every run shows the count, and most rubrics have an autonomy criterion that loses points for them.</p>
       <p>permission prompts don't count. clicking "yes, run that command" isn't steering.</p>
-    </div>
-  </section>
 
-  <section class="shell">
-    <SectionLabel num="03" label="scores" />
-    <div class="prose">
-      <p>each challenge has 3-5 rubric criteria, scored 0-5. a run's total is the plain mean of those scores. the matrix on the home page averages totals across every challenge a model × harness pair has run.</p>
+      <h2>scores</h2>
+      <p>each test has 3-5 rubric criteria, scored 0-10. a run's score is the plain mean of those. the overall board averages each model × harness pair across the tests it has run, and says "2 of 3" when it hasn't run them all.</p>
       <ul>
-        <li><strong>0</strong>: didn't produce anything usable</li>
-        <li><strong>3</strong>: does the job, and i'd have to fix a few things</li>
-        <li><strong>5</strong>: i'd ship it as is</li>
+        <li><strong>0</strong>: nothing usable came out</li>
+        <li><strong>5</strong>: does the job, and i'd have to fix a few things</li>
+        <li><strong>10</strong>: i'd ship it as is</li>
       </ul>
       <p>cost and tokens come from the harness's own usage readout when it has one. no readout means a dash, not a guess.</p>
-    </div>
-  </section>
 
-  <section class="shell">
-    <SectionLabel num="04" label="caveats" />
-    <div class="prose dim">
-      <p>one run per pair is a sample size of one. models are nondeterministic, harnesses update weekly, and i have taste. treat every number here as "this happened once, on this date", not a ranking.</p>
+      <h2>caveats</h2>
+      <p>one run per pair is a sample size of one. models are nondeterministic, harnesses update weekly, and i have taste. treat every number here as "this happened once, on this date", not a ranking of anything bigger.</p>
     </div>
   </section>
 </Base>

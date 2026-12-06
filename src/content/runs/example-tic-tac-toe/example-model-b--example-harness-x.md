@@ -4,10 +4,10 @@ model: example-model-b
 harness: example-harness-x
 date: 2026-12-06
 scores:
-  works: 3
-  polish: 2
-  code: 3
-  autonomy: 3
+  works: 5
+  polish: 4
+  code: 6
+  autonomy: 6
 verdict: looked fine until the first draw, which it declared a win for o.
 stats:
   minutes: 6

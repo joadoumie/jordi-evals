@@ -2,7 +2,7 @@
 
 Instructions for coding agents working in **jordi-evals**, Jordi Adoumie's site of hands-on model × harness evaluations, hosted on GitHub Pages at `https://joadoumie.github.io/jordi-evals/`.
 
-Sibling sites: `joadoumie.github.io` (personal site, React + Vite) and `jordi-rants` (Jekyll blog). This site shares the personal site's design system.
+Sibling sites: `joadoumie.github.io` (personal site, React + Vite) and `jordi-rants` (Jekyll blog). This site shares the personal site's palette.
 
 ## Stack
 
@@ -17,10 +17,11 @@ Sibling sites: `joadoumie.github.io` (personal site, React + Vite) and `jordi-ra
 | model | `src/content/models.yaml` | key = id (e.g. `claude-opus-5-5`). one entry per model version. |
 | harness | `src/content/harnesses.yaml` | key = id (e.g. `claude-code`). |
 | challenge | `src/content/challenges/<slug>.mdx` | `prompt` is verbatim. `rubric` is 3-5 `{key, label, desc}`. body = setup / method notes. |
-| run | `src/content/runs/<challenge>/<model>--<harness>.md` | `scores` has exactly the challenge's rubric keys, 0-5. body = notes. |
+| run | `src/content/runs/<challenge>/<model>--<harness>.md` | `scores` has exactly the challenge's rubric keys, 0-10. optional `cover` (16:9 thumbnail). body = notes. |
 
 - Schema: `src/content.config.ts`. Cross-collection checks (score keys vs rubric, filename vs model/harness): `src/lib/data.ts`. These fail the build on purpose.
-- A run's total is the mean of its scores. It's computed, never stored.
+- A run's total is the mean of its scores (0-10). It's computed, never stored. The overall board averages each model × harness pair across the challenges it ran.
+- Thumbnails: `cover`, else the first game `poster` / image / video `poster` / youtube thumbnail. Give every game a 16:9 `poster`, or it shows as an empty tile.
 - Scaffold with `npm run new challenge <slug> [category]` and `npm run new run <challenge> <model> <harness>`.
 - `example: true` marks format-demo content. Placeholder models and harnesses (`example-*`) exist only for it. **Never invent results for a real model or harness.** Scores and verdicts come from Jordi.
 
@@ -32,9 +33,11 @@ Sibling sites: `joadoumie.github.io` (personal site, React + Vite) and `jordi-ra
 
 ## Design
 
-- Tokens are in `src/styles/tokens.css`, copied from `joadoumie.github.io/src/styles/tokens.css`. Keep them in sync.
-- Dark only. JetBrains Mono everywhere. One accent: gold `#e2b714`. The look comes from the personal site plus the plan_4 Blender intro (isometric tile, gold seam, `> prompt▌` with a block caret).
-- The hero tile is `src/components/IsoTile.astro`: SVG in a flat 100×100 plane, projected isometrically.
+- Three places: **scores** (`/`, a ranked board with a test selector and a featured card), **gallery** (`/gallery/`, 16:9 cards), and **run pages** (`/runs/<challenge>/<pair>/`, media left, huge score right). Challenge pages hold the prompt and rubric.
+- Tokens are in `src/styles/tokens.css`. Dark only, with the personal site's near-black and gold `#e2b714`.
+- **Gold belongs to the leader.** Use it only for the #1 bar or score, plus the wordmark's `>` and caret and focus rings. Everything else is greyscale.
+- Geist (sans) for names, scores, and headings. JetBrains Mono only for meta lines, the wordmark, and the prompt.
+- No borders or ornaments. Use 8pt spacing (`--s1`…`--s9`), a 12px radius on controls, and 8px on media.
 
 ## Voice
 

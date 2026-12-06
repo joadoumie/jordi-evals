@@ -47,6 +47,7 @@ if (kind === 'challenge') {
     `src/content/challenges/${slug}.mdx`,
     `---
 title: ${slug.replace(/-/g, ' ')}
+short: ${slug.replace(/-/g, ' ')}
 summary: one line on what this tests and why it's interesting.
 category: ${category}
 status: planned
@@ -63,7 +64,7 @@ rubric:
     desc: how good is the thing?
   - key: autonomy
     label: autonomy
-    desc: 5 = zero nudges from me. lose a point per intervention.
+    desc: 10 = zero nudges from me. lose two points per intervention.
 ---
 
 ## setup
@@ -107,6 +108,7 @@ artifacts: []
   #   poster: /media/${challenge}/${slug}/poster.jpg
   # - type: game
   #   src: /play/${challenge}/${slug}/index.html
+  #   poster: /media/${challenge}/${slug}/poster.png   # 16:9, used as the thumbnail
   # - type: image
   #   src: /media/${challenge}/${slug}/shot.png
   #   alt: describe it

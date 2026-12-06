@@ -1,13 +1,9 @@
 ---
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import SectionLabel from '../../components/SectionLabel.astro';
-import Terminal from '../../components/Terminal.astro';
-import Artifact from '../../components/Artifact.astro';
-import ScorePips from '../../components/ScorePips';
-import RunsTable, { type RunRow } from '../../components/RunsTable';
+import Rank, { type RankRow } from '../../components/Rank';
 import { loadChallenges, type ChallengeView } from '../../lib/data';
-import { fmt } from '../../lib/scores';
+import { day } from '../../lib/scores';
 import { url } from '../../lib/url';
 
 export async function getStaticPaths() {
@@ -20,105 +16,50 @@ const { view } = Astro.props;
 const { entry: c, runs } = view;
 const { Content } = await render(c);
 
-const rendered = await Promise.all(runs.map(async (r) => ({ ...r, Body: (await render(r.entry)).Content })));
-
-const tableRows: RunRow[] = runs.map((r) => ({
-  anchor: r.anchor,
+const rows: RankRow[] = runs.map((r) => ({
+  key: r.pair,
+  href: r.href,
   model: r.model.data.name,
   harness: r.harness.data.name,
-  scores: r.entry.data.scores,
-  total: r.total,
-  ...r.entry.data.stats,
+  value: r.total,
+  cover: r.cover,
+  feature: { href: r.href, summary: r.entry.data.verdict },
 }));
-
-const day = (d: Date) => d.toISOString().slice(0, 10);
-const statusGlyph = { done: '●', running: '◐', planned: '○' }[c.data.status];
 ---
 <Base title={c.data.title} description={c.data.summary}>
-  <section class="shell" style="padding-top: 56px">
-    <div class="crumbs"><a href={url('/#challenges')}>~/evals</a> / challenges / {c.id}</div>
-    <h1 class="page-title"><span class="chev">&gt;</span>{c.data.title}</h1>
-    <p class="page-sub">{c.data.summary}</p>
-    <div class="page-tags">
-      {c.data.example && <span class="tag example">example</span>}
-      <span class="tag">{c.data.category}</span>
-      <span class="tag mute">{statusGlyph} {c.data.status}</span>
-      <span class="tag mute">{day(c.data.date)}</span>
-      {c.data.tags.map((t) => <span class="tag mute">#{t}</span>)}
-    </div>
-    {c.data.example && (
-      <div class="banner"><b>example</b>format demo only. the models, harness, and scores on this page are made up.</div>
-    )}
-  </section>
+  <header class="ch-head">
+    <p class="meta">
+      <span>{c.data.category}</span><span>{c.data.status}</span><span>{day(c.data.date)}</span>
+      {c.data.tags.map((t) => <span>#{t}</span>)}
+    </p>
+    <h1 class="ch-title">{c.data.title}</h1>
+    <p class="lede">{c.data.summary}</p>
+    {c.data.example && <p class="banner"><b>example</b>format demo. the models, harness, and scores here are made up.</p>}
+  </header>
 
-  <section class="shell">
-    <SectionLabel num="01" label="prompt" cmd="cat PROMPT.md" />
-    <div class="two-col">
-      <div>
-        <Terminal title={`${c.id}/PROMPT.md`} text={c.data.prompt} />
-        <div class="prose dim" style="margin-top: 28px"><Content /></div>
+  <section class="split">
+    <div>
+      <h2 class="h2">the prompt</h2>
+      <div class="prompt">
+        <div class="label"><span class="meta">every run gets exactly this</span><button class="copy" type="button" data-copy={c.data.prompt.trim()}>copy</button></div>
+        <pre>{c.data.prompt.trim()}</pre>
       </div>
-      <div>
-        <div class="rubric">
-          {c.data.rubric.map((r) => (
-            <div class="row"><span class="k">{r.label}</span><span class="v">{r.desc}</span></div>
-          ))}
-        </div>
-        <p class="prose dim" style="font-size: 12px; margin-top: 14px">each criterion 0-5. total = plain mean.</p>
+      <div class="prose" style="margin-top: 32px"><Content /></div>
+    </div>
+    <div>
+      <h2 class="h2">rubric</h2>
+      <div class="crit">
+        {c.data.rubric.map((k) => (
+          <div class="c"><span class="k">{k.label}</span><span class="n meta">0-10</span><span class="d">{k.desc}</span></div>
+        ))}
       </div>
+      <p class="meta" style="margin-top: 16px">total = plain mean of the criteria.</p>
     </div>
   </section>
 
-  <section class="shell">
-    <SectionLabel num="02" label="runs" cmd={`ls runs/ | wc -l  # ${runs.length}`} />
-    {runs.length === 0 ? (
-      <div class="empty">no runs yet.</div>
-    ) : (
-      <RunsTable client:visible rubric={c.data.rubric.map(({ key, label }) => ({ key, label }))} rows={tableRows} />
-    )}
+  <section style="margin-top: 96px">
+    <h2 class="h2">scores</h2>
+    <Rank rows={rows} />
+    {runs.length > 0 && <p class="meta" style="margin-top: 24px"><a href={url(`/?test=${c.id}`)}>see it on the scoreboard →</a></p>}
   </section>
-
-  {rendered.length > 0 && (
-    <section class="shell">
-      <SectionLabel num="03" label="the runs, up close" />
-      {rendered.map((r) => {
-        const d = r.entry.data;
-        return (
-          <article class="run" id={r.anchor}>
-            <div class="run-head">
-              <h3>
-                {r.model.data.name}<span class="x">×</span><span class="h">{r.harness.data.name}</span>
-                <a class="anchor" href={`#${r.anchor}`} aria-label="link to this run">#</a>
-              </h3>
-              <span class="score-num big">{fmt(r.total)}<span style="font-size:12px;color:var(--fg-mute)"> / 5</span></span>
-            </div>
-            <p class="verdict">{d.verdict}</p>
-            <div class="run-grid">
-              <div>
-                {d.artifacts.length > 0 && (
-                  <div class="artifacts">
-                    {d.artifacts.map((a) => <Artifact a={a} title={`${c.data.title}: ${r.model.data.name} × ${r.harness.data.name}`} />)}
-                  </div>
-                )}
-                <div class="prose" style="margin-top: 24px"><r.Body /></div>
-              </div>
-              <div class="statline run-scores">
-                {c.data.rubric.map((k) => (
-                  <div class="row">
-                    <span class="k">{k.label}</span>
-                    <span class="v"><ScorePips value={d.scores[k.key]} /><span class="score-num">{d.scores[k.key]}</span></span>
-                  </div>
-                ))}
-                <div class="row"><span class="k">time</span><span class="v">{d.stats.minutes != null ? `${d.stats.minutes} min` : '—'}</span></div>
-                <div class="row"><span class="k">cost</span><span class="v">{d.stats.costUsd != null ? `$${d.stats.costUsd.toFixed(2)}` : '—'}</span></div>
-                <div class="row"><span class="k">tokens</span><span class="v">{d.stats.tokens != null ? d.stats.tokens.toLocaleString('en-US') : '—'}</span></div>
-                <div class="row"><span class="k">nudges</span><span class="v">{d.stats.interventions ?? '—'}</span></div>
-                <div class="row"><span class="k">date</span><span class="v">{day(d.date)}</span></div>
-              </div>
-            </div>
-          </article>
-        );
-      })}
-    </section>
-  )}
 </Base>

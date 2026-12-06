@@ -1,22 +1,44 @@
-/* Copied from joadoumie.github.io/src/styles/tokens.css — keep these in sync. */
+/* jordi-evals tokens.
+   Palette: joadoumie.github.io (near-black + monkeytype gold) and the plan_4 intro.
+   Rules: gold is reserved for whoever ranks first. Bars stay sharp, controls
+   and media get rounded corners, spacing sits on an 8pt grid. */
 :root {
-  --bg: #0e0e10;
-  --bg-1: #131316;
-  --bg-2: #1a1a1d;
-  --bg-3: #232327;
-  --line: #26262b;
-  --fg: #d1d0c5;
-  --fg-dim: #8a8a85;
-  --fg-mute: #5a5a55;
-  --accent: #e2b714;
-  --accent-dim: #a3831a;
-  --error: #ca4754;
-  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --measure: 1100px;
+  /* color */
+  --bg: #0e0e10;          /* page */
+  --surface: #18181b;     /* selector track, tracks, image wells */
+  --raised: #26262b;      /* active selector pill, quiet buttons */
+  --bar: #6b6a64;         /* bars at rest */
+  --bar-hover: #d1d0c5;   /* picked bar */
+  --text: #e9e7df;        /* primary */
+  --text-2: #b4b2a9;      /* summaries */
+  --text-3: #8a8a85;      /* meta, inactive: ~5.6:1 on --bg */
+  --accent: #e2b714;      /* first place, plus the wordmark caret */
+  --on-accent: #0e0e10;
+  --media-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  color-scheme: dark;
 
-  /* jordi-evals additions, from the plan_4 intro (blender-agent-lab) */
-  --obsidian: #070709;
-  --keycap: #2b2b32;
-  --gold-key: #c99c0e;
-  --seam-glow: 0 0 0 1px rgba(226, 183, 20, 0.35), 0 0 18px rgba(226, 183, 20, 0.18);
+  /* type */
+  --font: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --t-hero: 600 clamp(96px, 13vw, 176px)/0.86 var(--font);
+  --t-score: 600 20px/1 var(--font);
+  --t-title: 600 28px/1.15 var(--font);
+  --t-body: 400 17px/1.6 var(--font);
+  --t-ui: 500 14px/1 var(--font);
+  --t-label: 500 13px/1 var(--font);
+  --t-meta: 400 12px/1.5 var(--mono);
+
+  /* space (8pt) */
+  --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 32px;
+  --s6: 48px; --s7: 64px; --s8: 96px; --s9: 144px;
+  --gutter: clamp(20px, 5vw, 72px);
+
+  /* shape */
+  --r-ctl: 12px;
+  --r-media: 8px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 160ms;
+  --t-grow: 720ms;
 }

@@ -1,0 +1,35 @@
+---
+// The 16:9 hero frame for one artifact. Games and youtube load on click.
+import type { Artifact } from '../lib/data';
+import { url } from '../lib/url';
+
+interface Props { a: Artifact; title: string }
+const { a, title } = Astro.props;
+---
+{a.type === 'game' && (
+  <div class="media" style={a.aspect !== '16 / 9' ? `aspect-ratio: ${a.aspect}` : undefined}>
+    {a.poster ? <img src={url(a.poster)} alt="" /> : <span class="empty">playable build</span>}
+    <button class="play" type="button" data-frame={url(a.src)} data-sandbox data-title={title}>play</button>
+  </div>
+)}
+
+{a.type === 'video' && (
+  <div class="media">
+    <video controls playsinline preload="none" poster={a.poster ? url(a.poster) : undefined}>
+      <source src={url(a.src)} type="video/mp4" />
+    </video>
+  </div>
+)}
+
+{a.type === 'youtube' && (
+  <div class="media">
+    <img src={`https://i.ytimg.com/vi/${a.id}/hqdefault.jpg`} alt="" />
+    <button class="play" type="button" data-frame={`https://www.youtube-nocookie.com/embed/${a.id}?autoplay=1`} data-title={title}>watch</button>
+  </div>
+)}
+
+{a.type === 'image' && (
+  <a class="media contain" href={url(a.src)} target="_blank" rel="noopener">
+    <img src={url(a.src)} alt={a.alt} />
+  </a>
+)}

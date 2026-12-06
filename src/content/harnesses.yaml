@@ -1,0 +1,20 @@
+# Harnesses (the agent / IDE / CLI wrapped around a model). The id goes in a
+# run's `harness:` field and in its filename.
+
+claude-code:
+  name: claude code
+  vendor: anthropic
+  url: https://claude.com/claude-code
+codex-cli:
+  name: codex cli
+  vendor: openai
+cursor:
+  name: cursor
+  vendor: anysphere
+  url: https://cursor.com
+
+# --- placeholder used only by the example challenge ---
+example-harness-x:
+  name: harness-x
+  vendor: example
+  example: true

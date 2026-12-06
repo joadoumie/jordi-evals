@@ -1,0 +1,47 @@
+---
+import { loadMatrix } from '../lib/data';
+import { url } from '../lib/url';
+
+const { models, harnesses, cells } = await loadMatrix();
+
+// Gold intensity tracks the mean score; text flips dark once the fill is bright.
+const alpha = (v: number) => 0.06 + (v / 5) * 0.89;
+---
+{models.length === 0 ? (
+  <div class="empty">no runs yet, so no matrix yet.</div>
+) : (
+  <div class="matrix-wrap">
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th></th>
+          {harnesses.map((h) => <th scope="col">{h.data.name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {models.map((m) => (
+          <tr>
+            <th scope="row">{m.data.name}{m.data.example && <span class="tag mute" style="margin-left:8px">example</span>}</th>
+            {harnesses.map((h) => {
+              const c = cells.get(`${m.id}|${h.id}`);
+              if (!c) return <td><div class="cell none"><span class="v">·</span><span class="n">not run</span></div></td>;
+              const first = c.runs[0];
+              const href = url(`/challenges/${first.challenge.id}/#${first.run.anchor}`);
+              const hot = alpha(c.mean) > 0.5;
+              return (
+                <td>
+                  <a class:list={['cell', { hot }]} href={href} style={`background: rgba(226,183,20,${alpha(c.mean).toFixed(2)})`}
+                    title={`${m.data.name} × ${h.data.name}: mean ${c.mean.toFixed(2)} over ${c.runs.length} run(s)`}>
+                    <span class="v">{c.mean.toFixed(1)}</span>
+                    <span class="n">{c.runs.length} run{c.runs.length === 1 ? '' : 's'}</span>
+                  </a>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}
+<div class="legend"><span>0</span><span class="ramp"></span><span>5</span><span>· mean total across every challenge that pair has run</span></div>

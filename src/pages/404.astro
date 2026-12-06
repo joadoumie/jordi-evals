@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+---
+<Base title="404">
+  <section class="shell not-found">
+    <h1 class="page-title"><span class="chev">&gt;</span>404</h1>
+    <p class="page-sub">command not found. the agent probably hallucinated this path.</p>
+    <p class="page-sub" style="margin-top: 20px"><a href={url('/')}>cd ~/evals →</a></p>
+  </section>
+</Base>

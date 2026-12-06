@@ -1,0 +1,25 @@
+# Models that runs can reference by id. Add one entry per model *version* you test.
+# The id (key) is what goes in a run's `model:` field and in its filename.
+
+claude-opus-5-5:
+  name: Opus 5.5
+  vendor: anthropic
+claude-sonnet-5-5:
+  name: Sonnet 5.5
+  vendor: anthropic
+claude-haiku-5-5:
+  name: Haiku 5.5
+  vendor: anthropic
+claude-fable-5-2:
+  name: Fable 5.2
+  vendor: anthropic
+
+# --- placeholders used only by the example challenge ---
+example-model-a:
+  name: model-a
+  vendor: example
+  example: true
+example-model-b:
+  name: model-b
+  vendor: example
+  example: true

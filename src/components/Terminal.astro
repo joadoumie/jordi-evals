@@ -1,0 +1,12 @@
+---
+interface Props { title: string; text: string; copy?: boolean }
+const { title, text, copy = true } = Astro.props;
+---
+<div class="term">
+  <div class="term-bar">
+    <span class="d r"></span><span class="d y"></span><span class="d g"></span>
+    <span class="t">{title}</span>
+    {copy && <button class="copy" type="button" data-copy={text.trim()}>copy</button>}
+  </div>
+  <pre class="term-body"><span class="ps">&gt; </span>{text.trim()}</pre>
+</div>

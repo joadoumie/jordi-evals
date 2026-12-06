@@ -1,0 +1,22 @@
+/* Copied from joadoumie.github.io/src/styles/tokens.css — keep these in sync. */
+:root {
+  --bg: #0e0e10;
+  --bg-1: #131316;
+  --bg-2: #1a1a1d;
+  --bg-3: #232327;
+  --line: #26262b;
+  --fg: #d1d0c5;
+  --fg-dim: #8a8a85;
+  --fg-mute: #5a5a55;
+  --accent: #e2b714;
+  --accent-dim: #a3831a;
+  --error: #ca4754;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --measure: 1100px;
+
+  /* jordi-evals additions, from the plan_4 intro (blender-agent-lab) */
+  --obsidian: #070709;
+  --keycap: #2b2b32;
+  --gold-key: #c99c0e;
+  --seam-glow: 0 0 0 1px rgba(226, 183, 20, 0.35), 0 0 18px rgba(226, 183, 20, 0.18);
+}

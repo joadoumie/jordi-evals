@@ -1,0 +1,91 @@
+---
+import Base from '../layouts/Base.astro';
+import IsoTile from '../components/IsoTile.astro';
+import SectionLabel from '../components/SectionLabel.astro';
+import Matrix from '../components/Matrix.astro';
+import ChallengeFilter, { type ChallengeRow } from '../components/ChallengeFilter';
+import { CATEGORIES } from '../content.config';
+import { loadChallenges } from '../lib/data';
+import { fmt, shortHash } from '../lib/scores';
+import { url } from '../lib/url';
+
+const views = await loadChallenges();
+
+const rows: ChallengeRow[] = views.map(({ entry, runs, best }) => ({
+  slug: entry.id,
+  href: url(`/challenges/${entry.id}/`),
+  hash: shortHash(entry.id),
+  title: entry.data.title,
+  summary: entry.data.summary,
+  category: entry.data.category,
+  status: entry.data.status,
+  runs: runs.length,
+  best: best ? { total: fmt(best.total), who: `${best.model.data.name} × ${best.harness.data.name}` } : null,
+  example: entry.data.example,
+}));
+
+const counts = Object.fromEntries(CATEGORIES.map((c) => [c, rows.filter((r) => r.category === c).length]));
+const allRuns = views.flatMap((v) => v.runs);
+const nModels = new Set(allRuns.map((r) => r.model.id)).size;
+const nHarnesses = new Set(allRuns.map((r) => r.harness.id)).size;
+
+const word = 'jordi-evals';
+---
+<Base>
+  <section class="shell hero">
+    <div class="hero-grid">
+      <div>
+        <div class="hero-eyebrow"><span class="dot"></span><span>~/evals $ ./run --same-prompt</span></div>
+        <h1 class="prompt-title" aria-label="jordi-evals">
+          <span class="chev" aria-hidden="true">&gt;</span>
+          <span aria-hidden="true">{[...word].map((ch, i) => <span class="ch" style={`animation-delay:${300 + i * 85}ms`}>{ch}</span>)}</span>
+          <span class="block" aria-hidden="true"></span>
+        </h1>
+        <p class="hero-bio">
+          i give the same prompt to different models in different harnesses, then score what comes out.
+          <span class="accent">games, code, blender renders, 3d prints</span>, and probably some writing.
+          no benchmarks, just me watching agents work and taking notes.
+        </p>
+        <div class="hero-meta">
+          <b>{rows.length}</b> challenge{rows.length === 1 ? '' : 's'} · <b>{allRuns.length}</b> run{allRuns.length === 1 ? '' : 's'} ·
+          <b>{nModels}</b> model{nModels === 1 ? '' : 's'} · <b>{nHarnesses}</b> harness{nHarnesses === 1 ? '' : 'es'}
+        </div>
+      </div>
+      <IsoTile counts={counts} />
+    </div>
+  </section>
+
+  <section id="challenges" class="shell">
+    <div class="fade-in">
+      <SectionLabel num="01" label="challenges" cmd="git log --oneline --all" />
+      <ChallengeFilter client:load rows={rows} categories={[...CATEGORIES]} />
+    </div>
+  </section>
+
+  <section id="matrix" class="shell">
+    <div class="fade-in">
+      <SectionLabel num="02" label="matrix" cmd="model × harness" />
+      <Matrix />
+    </div>
+  </section>
+
+  <section id="method" class="shell">
+    <div class="fade-in">
+      <SectionLabel num="03" label="method" cmd="cat METHOD.md" />
+      <div class="method">
+        <div class="card">
+          <h3><span class="num">01</span>same prompt</h3>
+          <p>every run gets the exact prompt on the challenge page, pasted verbatim into a fresh environment.</p>
+        </div>
+        <div class="card">
+          <h3><span class="num">02</span>nudges count</h3>
+          <p>anything i type after that first prompt is an intervention. it gets logged and it costs points.</p>
+        </div>
+        <div class="card">
+          <h3><span class="num">03</span>my rubric, my call</h3>
+          <p>3-5 criteria per challenge, scored 0-5 each. it's opinion, written down so you can disagree with it. <a href={url('/about/')}>more →</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>

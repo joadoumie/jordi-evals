@@ -1,0 +1,10 @@
+---
+interface Props { num: string; label: string; cmd?: string }
+const { num, label, cmd } = Astro.props;
+---
+<div class="section-label">
+  <span class="num">{num}</span>
+  <span>/ {label}</span>
+  <span class="dash"></span>
+  {cmd && <span class="cmd">{cmd}</span>}
+</div>

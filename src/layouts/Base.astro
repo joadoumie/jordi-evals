@@ -1,0 +1,123 @@
+---
+import '@fontsource/jetbrains-mono/300.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/400-italic.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource/jetbrains-mono/700.css';
+import '../styles/tokens.css';
+import '../styles/global.css';
+import Nav from '../components/Nav.astro';
+import { url } from '../lib/url';
+
+interface Props { title?: string; description?: string }
+const {
+  title,
+  description = 'same prompt, different models, different harnesses. jordi runs them and scores what comes out.',
+} = Astro.props;
+const fullTitle = title ? `${title} · jordi-evals` : 'jordi-evals';
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
+    <meta name="theme-color" content="#0e0e10" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <script is:inline>document.documentElement.classList.remove('no-js');</script>
+  </head>
+  <body>
+    <Nav />
+    <main>
+      <slot />
+    </main>
+
+    <footer class="shell contact">
+      <div class="contact-grid">
+        <div>
+          <h2>got an eval <span class="accent">idea?</span></h2>
+          <div class="sub">
+            something you want to see two agents fight over? open an issue on the repo, or yell at me on the blog.
+          </div>
+        </div>
+        <div class="contact-links">
+          <a href="https://github.com/joadoumie/jordi-evals" target="_blank" rel="noreferrer">
+            <span class="lbl">source</span><span>jordi-evals</span><span class="arr">↗</span>
+          </a>
+          <a href="https://joadoumie.github.io/jordi-rants/" target="_blank" rel="noreferrer">
+            <span class="lbl">blog</span><span>jordi rants</span><span class="arr">↗</span>
+          </a>
+          <a href="https://joadoumie.github.io/" target="_blank" rel="noreferrer">
+            <span class="lbl">home</span><span>jordi.adoumie</span><span class="arr">↗</span>
+          </a>
+          <a href="https://www.youtube.com/@jordiadoumie1919" target="_blank" rel="noreferrer">
+            <span class="lbl">youtube</span><span>@jordiadoumie1919</span><span class="arr">↗</span>
+          </a>
+        </div>
+      </div>
+      <div class="colophon">
+        <span>© {new Date().getFullYear()} jordi adoumie</span>
+        <span>scores are one person's opinion · jetbrains mono · monkeytype amber</span>
+      </div>
+    </footer>
+
+    <script>
+      // nav border once you scroll
+      const nav = document.querySelector('.nav');
+      const onScroll = () => nav?.classList.toggle('scrolled', window.scrollY > 20);
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      // .fade-in sections reveal on scroll (port of useReveal from the personal site)
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) {
+              e.target.classList.add('in');
+              io.unobserve(e.target);
+            }
+          }
+        },
+        { threshold: 0.15 },
+      );
+      document.querySelectorAll('.fade-in').forEach((el) => io.observe(el));
+
+      document.addEventListener('click', async (e) => {
+        const target = e.target as Element | null;
+
+        // copy buttons on terminal windows
+        const copy = target?.closest<HTMLButtonElement>('[data-copy]');
+        if (copy) {
+          try {
+            await navigator.clipboard.writeText(copy.dataset.copy ?? '');
+            copy.textContent = 'copied';
+          } catch {
+            copy.textContent = 'nope';
+          }
+          setTimeout(() => (copy.textContent = 'copy'), 1400);
+          return;
+        }
+
+        // click-to-load playable builds, sandboxed
+        const play = target?.closest<HTMLButtonElement>('[data-play]');
+        if (play) {
+          const frame = document.createElement('iframe');
+          frame.src = play.dataset.play!;
+          frame.title = play.dataset.title ?? 'playable build';
+          frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
+          frame.setAttribute('allow', 'fullscreen; gamepad');
+          play.replaceWith(frame);
+          frame.focus();
+        }
+      });
+    </script>
+  </body>
+</html>

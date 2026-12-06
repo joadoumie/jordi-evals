@@ -17,13 +17,15 @@ Sibling sites: `joadoumie.github.io` (personal site, React + Vite) and `jordi-ra
 | model | `src/content/models.yaml` | key = id (e.g. `claude-opus-5-5`). one entry per model version. |
 | harness | `src/content/harnesses.yaml` | key = id (e.g. `claude-code`). |
 | challenge | `src/content/challenges/<slug>.mdx` | `prompt` is verbatim. `rubric` is 3-5 `{key, label, desc}`. body = setup / method notes. |
-| run | `src/content/runs/<challenge>/<model>--<harness>.md` | `scores` has exactly the challenge's rubric keys, 0-10. optional `cover` (16:9 thumbnail). body = notes. |
+| run | `src/content/runs/<challenge>/<model>--<harness>.md` | setup: `harnessVersion`, `mode`, `startingPoint`, optional `prompt` override, and `nudges` (every human message after the prompt, verbatim). verdict: `scores` (exactly the rubric keys, 0-10) + `verdict`, both optional until Jordi scores it. optional `cover`. body = notes. |
 
 - Schema: `src/content.config.ts`. Cross-collection checks (score keys vs rubric, filename vs model/harness): `src/lib/data.ts`. These fail the build on purpose.
 - A run's total is the mean of its scores (0-10). It's computed, never stored. The overall board averages each model × harness pair across the challenges it ran.
 - Thumbnails: `cover`, else the first game `poster` / image / video `poster` / youtube thumbnail. Give every game a 16:9 `poster`, or it shows as an empty tile.
 - Scaffold with `npm run new challenge <slug> [category]` and `npm run new run <challenge> <model> <harness>`.
-- `example: true` marks format-demo content. Placeholder models and harnesses (`example-*`) exist only for it. **Never invent results for a real model or harness.** Scores and verdicts come from Jordi.
+- **The prompt is part of the product.** Record it verbatim, plus every nudge, with the exact model id and harness version. If the run happened in Claude Code, pull them from the session log (`~/.claude/projects/<dir>/*.jsonl`: `<command-args>` / user turns, `message.model`, `version`) instead of retyping them.
+- A run without `scores` is shown as "awaiting score" and stays off the rankings.
+- **Never invent results for a real model or harness.** Scores and verdicts come from Jordi. Notes can describe what a run made, but opinions are his.
 
 ## Media
 

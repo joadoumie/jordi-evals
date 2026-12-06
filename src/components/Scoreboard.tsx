@@ -15,6 +15,11 @@ interface Props {
 
 const BADGE = { play: 'play', watch: 'watch', view: 'view' } as const;
 
+function excerpt(s: string, n = 180) {
+  const flat = s.replace(/\s+/g, ' ').trim();
+  return flat.length > n ? flat.slice(0, n).replace(/\s+\S*$/, '') + '…' : flat;
+}
+
 export default function Scoreboard({ premise, premiseMuted, tabs }: Props) {
   const [tab, setTab] = useState(tabs[0]?.id);
   const [picked, setPicked] = useState(0);
@@ -36,6 +41,7 @@ export default function Scoreboard({ premise, premiseMuted, tabs }: Props) {
 
   const current = tabs.find((t) => t.id === tab) ?? tabs[0];
   const row = current?.rows[picked] ?? current?.rows[0];
+  const lead = picked === 0 && row?.value != null;
 
   return (
     <>
@@ -67,9 +73,13 @@ export default function Scoreboard({ premise, premiseMuted, tabs }: Props) {
             <div className="who">
               {row.model}
               <span className="h">{row.harness}</span>
-              <span className={'v' + (picked === 0 ? ' lead' : '')}>{row.value.toFixed(2)}</span>
+              <span className={'v' + (lead ? ' lead' : '')}>{row.value != null ? row.value.toFixed(2) : ''}</span>
             </div>
             <p className="sum">{row.feature.summary}</p>
+            <a className="fprompt" href={`${row.feature.href}#setup`}>
+              <span className="meta">prompt</span>
+              <span className="text">{excerpt(row.feature.prompt)}</span>
+            </a>
           </aside>
         )}
       </div>

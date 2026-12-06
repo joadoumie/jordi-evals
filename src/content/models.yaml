@@ -13,13 +13,3 @@ claude-haiku-5-5:
 claude-fable-5-2:
   name: Fable 5.2
   vendor: anthropic
-
-# --- placeholders used only by the example challenge ---
-example-model-a:
-  name: model-a
-  vendor: example
-  example: true
-example-model-b:
-  name: model-b
-  vendor: example
-  example: true

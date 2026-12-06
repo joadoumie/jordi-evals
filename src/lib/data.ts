@@ -21,10 +21,16 @@ export interface RunView {
   pair: string;
   model: Model;
   harness: Harness;
-  /** mean of rubric scores, 0-10 */
-  total: number;
-  /** 1-based position within its challenge */
-  place: number;
+  /** mean of rubric scores, 0-10; null until jordi scores it */
+  total: number | null;
+  /** 1-based position among the challenge's scored runs; null if unscored */
+  place: number | null;
+  /** the exact words this run got: its own override, else the challenge prompt */
+  prompt: string;
+  /** human messages after the first prompt */
+  nudgeCount: number;
+  /** jordi's verdict line, else his per-criterion scores, else null if unscored */
+  summary: string | null;
   href: string;
   cover: Cover | null;
 }
@@ -36,14 +42,17 @@ export interface ChallengeView {
   runs: RunView[];
 }
 
+export type ScoredRun = RunView & { total: number; place: number };
+export const isScored = (r: RunView): r is ScoredRun => r.total != null;
+
 export interface PairView {
   pair: string;
   model: Model;
   harness: Harness;
-  runs: RunView[];
+  runs: ScoredRun[];
   /** mean of this pair's run totals across the challenges it ran */
   total: number;
-  best: RunView;
+  best: ScoredRun;
 }
 
 let cache: Promise<ChallengeView[]> | null = null;
@@ -60,8 +69,8 @@ export async function loadRuns(): Promise<RunView[]> {
 
 /** Overall ranking: one row per model × harness pair. */
 export async function loadPairs(): Promise<PairView[]> {
-  const byPair = new Map<string, RunView[]>();
-  for (const r of await loadRuns()) byPair.set(r.pair, [...(byPair.get(r.pair) ?? []), r]);
+  const byPair = new Map<string, ScoredRun[]>();
+  for (const r of (await loadRuns()).filter(isScored)) byPair.set(r.pair, [...(byPair.get(r.pair) ?? []), r]);
   return [...byPair.entries()]
     .map(([pair, runs]) => {
       const best = [...runs].sort((a, b) => b.total - a.total)[0];
@@ -104,8 +113,9 @@ async function build(): Promise<ChallengeView[]> {
       if (folder !== c.id) errors.push(`${where}: lives in "${folder}/" but says challenge: ${c.id}`);
       if (file !== pair) errors.push(`${where}: filename should be "${pair}.md" to match its model/harness`);
 
-      const got = Object.keys(r.data.scores).sort();
-      const missing = keys.filter((k) => !(k in r.data.scores));
+      const scores = r.data.scores;
+      const got = scores ? Object.keys(scores).sort() : [];
+      const missing = scores ? keys.filter((k) => !(k in scores)) : [];
       const extra = got.filter((k) => !keys.includes(k));
       if (missing.length || extra.length) {
         errors.push(
@@ -127,18 +137,30 @@ async function build(): Promise<ChallengeView[]> {
         pair,
         model,
         harness,
-        total: total(r.data.scores, keys),
+        total: scores ? total(scores, keys) : null,
+        prompt: (r.data.prompt ?? c.data.prompt).trim(),
+        nudgeCount: r.data.stats.interventions ?? r.data.nudges.length,
+        summary:
+          r.data.verdict ??
+          (scores ? c.data.rubric.map((k) => `${k.label} ${scores[k.key]}`).join(' · ') : null),
         href: url(`/runs/${c.id}/${pair}/`),
         cover: coverOf(r),
       });
     }
 
-    mine.sort((a, b) => b.total - a.total || a.pair.localeCompare(b.pair));
+    // scored runs first, best first; unscored after, newest first
+    mine.sort(
+      (a, b) =>
+        (b.total ?? -1) - (a.total ?? -1) ||
+        b.entry.data.date.getTime() - a.entry.data.date.getTime() ||
+        a.pair.localeCompare(b.pair),
+    );
+    let place = 0;
     views.push({
       entry: c,
       label: c.data.short ?? c.data.title,
       href: url(`/challenges/${c.id}/`),
-      runs: mine.map((r, i) => ({ ...r, place: i + 1 })),
+      runs: mine.map((r) => ({ ...r, place: r.total == null ? null : ++place })),
     });
   }
 

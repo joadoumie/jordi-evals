@@ -37,10 +37,10 @@ const BADGE = { play: 'play', watch: 'watch', view: 'view' } as const;
             </a>
             <div class="who">
               <a href={r.href}>{r.model.data.name}</a>
-              <span class:list={['v', { lead: r.place === 1 && c.runs.length > 1 }]}>{fmt(r.total)}</span>
+              <span class:list={['v', { lead: r.place === 1 && c.runs.filter((x) => x.total != null).length > 1, wait: r.total == null }]}>{r.total == null ? 'awaiting score' : fmt(r.total)}</span>
             </div>
-            <p class="lib-title">{r.harness.data.name}</p>
-            <p class="meta"><a href={r.href}>scored {day(r.entry.data.date)} →</a></p>
+            <p class="lib-title">{r.harness.data.name}{r.entry.data.harnessVersion && ` ${r.entry.data.harnessVersion}`} · <code class="mid">{r.model.id}</code></p>
+            <p class="meta"><a href={`${r.href}#setup`}>{r.total == null ? 'run' : 'scored'} {day(r.entry.data.date)} · see the prompt →</a></p>
           </article>
         ))}
       </div>

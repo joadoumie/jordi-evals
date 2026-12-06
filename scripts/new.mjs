@@ -94,14 +94,26 @@ challenge: ${challenge}
 model: ${model}
 harness: ${harness}
 date: ${today}
-scores:
-${keys.map((k) => `  ${k}: 0`).join('\n')}
-verdict: one line. what would you tell a friend?
+
+# --- setup (shown verbatim on the run page) ---
+harnessVersion: ""        # e.g. 2.1.337
+mode: ""                  # e.g. "/loop, self-paced" or "plan mode, then auto-accept"
+startingPoint: ""         # what existed before the prompt went in
+# prompt: |               # only if this run got different words than the challenge
+nudges: []
+  # - text: |
+  #     exactly what you typed
+  #   note: why
+
+# --- jordi's verdict: leave these out until scored ---
+# scores:
+${keys.map((k) => `#   ${k}: 0`).join('\n')}
+# verdict: one line. what would you tell a friend?
+
 stats:
   minutes: 0
-  interventions: 0
+  # outputTokens: 0
   # costUsd: 0.00
-  # tokens: 0
 artifacts: []
   # - type: video
   #   src: /media/${challenge}/${slug}/run.mp4

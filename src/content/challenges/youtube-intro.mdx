@@ -1,0 +1,46 @@
+---
+title: youtube channel intro, in blender
+short: youtube intro
+summary: two storyboarded 6-7 second intros for my channel, built entirely from code in blender, iterated until "world class". the agent sets its own pace.
+category: blender
+status: running
+date: 2026-12-06
+tags: [blender, bpy, cycles, animation, sound-design, loop]
+prompt: |
+  We need to create a world class animation for joadoumie's YouTube channel. There are two different variants currently in \\wsl.localhost\Ubuntu\home\joadoumie\source\blender-agent-lab\renders. Until this is world class level of animation and matches the themes as Plan 1: "The Terminal Swish" (7s — Best All-Around Channel Intro/Outro)
+
+    A sleek 3D evolution of your site's interactive ASCII court + NBA Oh My Posh segment.
+    • 0.0–1.8s: Dark #0e0e10 studio. A minimalist floating terminal prompt (> joadoumie_) glows softly with a blinking #e2b714 gold caret.
+    • 1.8–4.5s: A pebbled leather basketball arcs through frame along a faint dotted parabolic trajectory (subtle math/analytics touch) and swishes through a matte-black rim with a clean gold/ivory net ripple.
+    • 4.5–7.0s: Camera eases smoothly as the hoop recedes into subtle glowing court lines beneath crisp 3D JetBrains Mono joadoumie_ text.
+    • Sound cue: Mechanical key tap → soft whoosh → crisp leather swish → warm low synth chord.
+    • RTX 3080 render: ~3–4 min for full 1080p Cycles OPTIX. and   Plan 4: "The Split Isometric Tile" (6.5s — Most Reusable Intro + Chapter Bumper)
+    A floating isometric 3D diorama cube split diagonally: 50% basketball court, 50% developer circuit/terminal.
+    • 0.0–1.8s: A beveled obsidian tile rises into isometric view—one diagonal half is warm hardwood with a mini glass backboard & rim, the other half is dark matte silicon with #e2b714 gold traces and mechanical keycaps.
+    • 1.8–4.5s: A basketball launches from the tech half, arcs over the diagonal seam into the hoop on the court half, and swishes—sending a soft pulse of gold light rippling back across the circuit traces.
+    • 4.5–6.5s: Tile settles neatly to the left while joadoumie_ (or any per-video chapter title) slides in on the right.
+    • Sound cue: Soft tactile pop → swish → warm electric pulse.
+    • RTX 3080 render: ~3–4 min for 1080p Cycles OPTIX. you should keep using the tools at your disposal to improve the animations.
+rubric:
+  - key: looks
+    label: looks
+    desc: would a real channel open with this? lighting, materials, render quality.
+  - key: brief
+    label: brief
+    desc: does it hit the storyboard? beats, timings, palette, the > joadoumie▌ lock-up.
+  - key: sound
+    label: sound
+    desc: is there actual sound design, and does it land on the picture?
+  - key: autonomy
+    label: autonomy
+    desc: 10 = zero nudges from me. lose two points per nudge.
+---
+
+the two storyboards (plan 1, "the terminal swish", and plan 4, "the split isometric tile") came out of an earlier brainstorm. the prompt is the brief: hit them, then keep going until they're world class.
+
+## setup
+
+- headless blender on windows, driven from wsl2 with `bpy` scripts. cycles on an rtx 3080.
+- the agent can render stills or full sequences, look at the frames, and iterate.
+- starting point: first-draft scripts for both intros already in the repo, no audio, no render pipeline.
+- no time limit. the run ends when the agent stops scheduling itself.

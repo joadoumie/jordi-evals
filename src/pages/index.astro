@@ -2,51 +2,54 @@
 import Base from '../layouts/Base.astro';
 import Scoreboard, { type Tab } from '../components/Scoreboard';
 import type { RankRow } from '../components/Rank';
-import { loadChallenges, loadPairs } from '../lib/data';
+import { loadChallenges, loadPairs, isScored, type RunView } from '../lib/data';
 import { fmt } from '../lib/scores';
 
 const challenges = (await loadChallenges()).filter((c) => c.runs.length);
 const pairs = await loadPairs();
-const n = challenges.length;
+const scoredTests = challenges.filter((c) => c.runs.some(isScored)).length;
 
-const overall: RankRow[] = pairs.map((p) => {
-  const example = p.model.data.example || p.harness.data.example;
-  return {
+const PENDING = "not scored yet. the prompt, the setup, and what it made are all on the run page.";
+
+const runRow = (r: RunView): RankRow => ({
+  key: `${r.challenge.id}/${r.pair}`,
+  href: r.href,
+  model: r.model.data.name,
+  harness: r.harness.data.name,
+  value: r.total,
+  cover: r.cover,
+  feature: { href: r.href, summary: r.summary ?? PENDING, prompt: r.prompt },
+});
+
+// overall: one row per scored pair, then any run still waiting on a score
+const scoredPairs = new Set(pairs.map((p) => p.pair));
+const overall: RankRow[] = [
+  ...pairs.map((p): RankRow => ({
     key: p.pair,
     href: p.best.href,
     model: p.model.data.name,
     harness: p.harness.data.name,
     value: p.total,
-    note: [p.runs.length < n ? `${p.runs.length} of ${n}` : '', example ? 'example' : ''].filter(Boolean).join(' · ') || undefined,
+    note: p.runs.length < scoredTests ? `${p.runs.length} of ${scoredTests}` : undefined,
     cover: p.best.cover,
     feature: {
       href: p.best.href,
       summary:
         p.runs.length > 1
           ? `average of ${p.runs.length} tests. best: ${p.best.challenge.data.short ?? p.best.challenge.data.title}, ${fmt(p.best.total)}.`
-          : p.best.entry.data.verdict,
+          : (p.best.summary ?? PENDING),
+      prompt: p.best.prompt,
     },
-  };
-});
+  })),
+  ...challenges
+    .flatMap((c) => c.runs)
+    .filter((r) => !isScored(r) && !scoredPairs.has(r.pair))
+    .map(runRow),
+];
 
 const tabs: Tab[] = [
   { id: 'overall', label: 'overall', rows: overall },
-  ...challenges.map((c) => ({
-    id: c.entry.id,
-    label: c.label,
-    rows: c.runs.map(
-      (r): RankRow => ({
-        key: r.pair,
-        href: r.href,
-        model: r.model.data.name,
-        harness: r.harness.data.name,
-        value: r.total,
-        note: r.model.data.example || r.harness.data.example ? 'example' : undefined,
-        cover: r.cover,
-        feature: { href: r.href, summary: r.entry.data.verdict },
-      }),
-    ),
-  })),
+  ...challenges.map((c) => ({ id: c.entry.id, label: c.label, rows: c.runs.map(runRow) })),
 ];
 ---
 <Base current="scores">

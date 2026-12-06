@@ -70,9 +70,23 @@ const runs = defineCollection({
     model: reference('models'),
     harness: reference('harnesses'),
     date: z.coerce.date(),
-    // One 0-10 score per rubric key of the challenge (checked in src/lib/data.ts).
-    scores: z.record(z.string(), z.number().min(0).max(10)),
-    verdict: z.string(),
+
+    // --- the setup, shown verbatim on the run page ---
+    harnessVersion: z.string().optional(),
+    // how it was driven, e.g. "/loop, self-paced" or "plan mode, then auto-accept"
+    mode: z.string().optional(),
+    // only if this run got different words than the challenge prompt
+    prompt: z.string().optional(),
+    // every human message after the first prompt, verbatim. length = nudges.
+    nudges: z.array(z.object({ text: z.string(), note: z.string().optional() })).default([]),
+    // what the environment looked like before the prompt went in
+    startingPoint: z.string().optional(),
+
+    // --- the verdict, jordi's ---
+    // One 0-10 score per rubric key (checked in src/lib/data.ts). Leave out
+    // until scored: the run shows as "awaiting score" and stays off the board.
+    scores: z.record(z.string(), z.number().min(0).max(10)).optional(),
+    verdict: z.string().optional(),
     // 16:9 thumbnail for the scoreboard and gallery. Defaults to the first
     // image / video poster / game poster / youtube thumbnail in artifacts.
     cover: z.string().optional(),
@@ -82,6 +96,7 @@ const runs = defineCollection({
         costUsd: z.number().nonnegative().optional(),
         tokens: z.number().int().nonnegative().optional(),
         interventions: z.number().int().nonnegative().optional(),
+        outputTokens: z.number().int().nonnegative().optional(),
       })
       .default({}),
     artifacts: z.array(artifact).default([]),

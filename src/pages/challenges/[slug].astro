@@ -23,7 +23,7 @@ const rows: RankRow[] = runs.map((r) => ({
   harness: r.harness.data.name,
   value: r.total,
   cover: r.cover,
-  feature: { href: r.href, summary: r.entry.data.verdict },
+  feature: { href: r.href, summary: r.summary ?? '', prompt: r.prompt },
 }));
 ---
 <Base title={c.data.title} description={c.data.summary}>

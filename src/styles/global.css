@@ -182,6 +182,37 @@ a.media:hover img { transform: scale(1.02); }
 .copy { font: var(--t-label); color: var(--text-3); padding: 7px 10px; border-radius: 8px; background: var(--raised); }
 .copy:hover { color: var(--text); }
 
+/* ---------- unscored ---------- */
+.rank .r.pending .who { color: var(--text-2); }
+.rank .wait, .lib-card .who .v.wait { font: 400 12px/1 var(--mono); color: var(--text-3); letter-spacing: 0.01em; white-space: nowrap; }
+.score-pending { margin: var(--s6) 0 var(--s5); display: flex; flex-direction: column; gap: 10px; }
+.score-pending span { font: 600 clamp(40px, 4.4vw, 60px)/1 var(--font); letter-spacing: -0.04em; color: var(--text-3); }
+.score-pending small { font: var(--t-meta); color: var(--text-3); }
+
+/* featured card: the prompt, as a teaser */
+.fprompt { display: block; margin-top: var(--s3); padding: 14px 16px; border-radius: var(--r-ctl); background: var(--surface); transition: background var(--t-fast); }
+.fprompt:hover { background: #1e1e22; }
+.fprompt .meta { display: block; margin-bottom: 6px; }
+.fprompt .text { display: block; font: 400 12.5px/1.6 var(--mono); color: var(--text-2); }
+.fprompt .text::before { content: '> '; color: var(--text-3); }
+
+/* run page: other outputs, then the setup */
+.also { margin-top: var(--s8); }
+.also { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s4) var(--s5); }
+.also .h2 { grid-column: 1 / -1; margin-bottom: 0; }
+.also figcaption { margin-top: 10px; }
+.setup { scroll-margin-top: var(--s5); }
+.h3 { font: 600 17px/1.3 var(--font); margin: var(--s5) 0 var(--s3); }
+.nonudge { color: var(--text-3); font-size: 15px; }
+.nudges { list-style: none; display: flex; flex-direction: column; gap: var(--s3); }
+.nudges li { background: var(--surface); border-radius: var(--r-ctl); padding: var(--s3) var(--s4); }
+.nudges pre { margin-top: 8px; font: 400 13.5px/1.65 var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-word; }
+.kv > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; padding: 12px 0; align-items: baseline; }
+.kv dt { font: var(--t-meta); color: var(--text-3); }
+.kv dd { font-size: 15px; line-height: 1.5; color: var(--text); }
+.kv dd code, code.mid { font: 400 12px/1 var(--mono); color: var(--text-3); background: var(--surface); padding: 3px 7px; border-radius: 5px; margin-left: 8px; }
+code.mid { margin-left: 0; }
+
 /* ---------- prose (mdx bodies, method page) ---------- */
 .prose { color: var(--text-2); max-width: 64ch; }
 .prose > * + * { margin-top: var(--s3); }

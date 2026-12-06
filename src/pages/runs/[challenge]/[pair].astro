@@ -2,7 +2,7 @@
 import { render } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
 import Media from '../../../components/Media.astro';
-import { loadChallenges, loadRuns, type RunView } from '../../../lib/data';
+import { loadChallenges, loadRuns, isScored, type RunView } from '../../../lib/data';
 import { day, fmt, ordinal, MAX } from '../../../lib/scores';
 import { url } from '../../../lib/url';
 
@@ -19,8 +19,8 @@ const { Content } = await render(entry);
 
 const all = await loadChallenges();
 const view = all.find((v) => v.entry.id === c.id)!;
-const field = view.runs.length;
-const lead = run.place === 1 && field > 1;
+const scored = view.runs.filter(isScored);
+const lead = run.place === 1 && scored.length > 1;
 
 const visual = d.artifacts.filter((a) => ['game', 'video', 'youtube', 'image'].includes(a.type));
 const [hero, ...restVisual] = visual;
@@ -31,32 +31,42 @@ const name = `${model.data.name} × ${harness.data.name}`;
 
 // the same pair on other tests, plus the runs ranked just above and below
 const elsewhere = all.flatMap((v) => v.runs).filter((r) => r.pair === run.pair && r.challenge.id !== c.id);
-const above = view.runs[run.place - 2];
-const below = view.runs[run.place];
+const above = run.place ? scored[run.place - 2] : undefined;
+const below = run.place ? scored[run.place] : undefined;
 
-const statsRow = [
-  d.stats.minutes != null && { k: 'time', v: `${d.stats.minutes} min` },
-  d.stats.costUsd != null && { k: 'cost', v: `$${d.stats.costUsd.toFixed(2)}` },
-  d.stats.tokens != null && { k: 'tokens', v: d.stats.tokens.toLocaleString('en-US') },
-  d.stats.interventions != null && { k: 'nudges', v: String(d.stats.interventions) },
+const s = d.stats;
+const facts = [
+  s.minutes != null && { k: 'time', v: `${s.minutes} min` },
+  { k: 'nudges', v: String(run.nudgeCount) },
+  s.outputTokens != null && { k: 'output tokens', v: s.outputTokens.toLocaleString('en-US') },
+  s.tokens != null && { k: 'tokens', v: s.tokens.toLocaleString('en-US') },
+  s.costUsd != null && { k: 'cost', v: `$${s.costUsd.toFixed(2)}` },
 ].filter(Boolean) as { k: string; v: string }[];
+const metaLine = [day(d.date), s.minutes != null && `${s.minutes} min`, `${run.nudgeCount} nudge${run.nudgeCount === 1 ? '' : 's'}`]
+  .filter(Boolean)
+  .join(' · ');
 ---
-<Base title={`${name}, ${view.label}`} description={d.verdict} back={{ href: url('/'), label: 'all scores' }}>
-  {c.data.example && (
-    <p class="banner"><b>example</b>format demo. the models, harness, and scores here are made up.</p>
-  )}
-
+<Base title={`${name}, ${view.label}`} description={d.verdict ?? `${name} on ${c.data.title}`} back={{ href: url('/'), label: 'all scores' }}>
   <section class="detail">
     <div>
       {hero ? <Media a={hero} title={name} /> : <div class="media"><span class="empty">no picture for this one</span></div>}
+      {hero && 'caption' in hero && hero.caption && <p class="meta" style="margin-top: 12px">{hero.caption}</p>}
     </div>
     <div>
       <h1 class="who">{model.data.name} <span class="h">{harness.data.name}</span></h1>
-      <p class="test"><a href={view.href}>{c.data.title}</a> <span>· {ordinal(run.place)} of {field}</span></p>
-      <p class:list={['score', { lead }]}>{fmt(run.total)}<small>/{MAX}</small></p>
-      <p class="summary">{d.verdict}</p>
-      <p class="meta">{day(d.date)}{statsRow.map((s) => ` · ${s.v}${s.k === 'nudges' ? ' nudges' : ''}`).join('')}</p>
+      <p class="test">
+        <a href={view.href}>{c.data.title}</a>
+        <span>· {run.place ? `${ordinal(run.place)} of ${scored.length}` : 'awaiting score'}</span>
+      </p>
+      {run.total != null ? (
+        <p class:list={['score', { lead }]}>{fmt(run.total)}<small>/{MAX}</small></p>
+      ) : (
+        <p class="score-pending"><span>not scored yet</span><small>scores are 0-{MAX}, mine</small></p>
+      )}
+      {d.verdict ? <p class="summary">{d.verdict}</p> : run.total == null && <p class="summary">i haven't scored this one yet. everything it made is here, plus the exact prompt and setup below.</p>}
+      <p class="meta">{metaLine}</p>
       <div class="actions">
+        <a class="action quiet" href="#setup">see the prompt <span>↓</span></a>
         {game && <a class="action" href={url(game.src)} target="_blank" rel="noopener">play full screen <span>↗</span></a>}
         {youtube && <a class="action" href={`https://www.youtube.com/watch?v=${youtube.id}`} target="_blank" rel="noopener">watch on youtube <span>↗</span></a>}
         {files.map((a) =>
@@ -69,43 +79,89 @@ const statsRow = [
     </div>
   </section>
 
+  {restVisual.length > 0 && (
+    <section class="also">
+      <h2 class="h2">also made</h2>
+      {restVisual.map((a) => (
+        <figure>
+          <Media a={a} title={name} />
+          {'caption' in a && a.caption && <figcaption class="meta">{a.caption}</figcaption>}
+        </figure>
+      ))}
+    </section>
+  )}
+
+  <section class="split setup" id="setup">
+    <div>
+      <h2 class="h2">the prompt</h2>
+      <div class="prompt">
+        <div class="label">
+          <span class="meta">{d.prompt ? 'what this run got, verbatim' : 'every run of this test gets exactly this'}</span>
+          <button class="copy" type="button" data-copy={run.prompt}>copy</button>
+        </div>
+        <pre>{run.prompt}</pre>
+      </div>
+
+      <h3 class="h3">nudges</h3>
+      {d.nudges.length === 0 ? (
+        <p class="nonudge">none. that prompt was the only thing i typed.</p>
+      ) : (
+        <ol class="nudges">
+          {d.nudges.map((n, i) => (
+            <li>
+              <span class="meta">nudge {i + 1}{n.note && ` · ${n.note}`}</span>
+              <pre>{n.text.trim()}</pre>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+    <div>
+      <h2 class="h2">the setup</h2>
+      <dl class="kv">
+        <div><dt>model</dt><dd>{model.data.name}<code>{model.id}</code></dd></div>
+        <div><dt>harness</dt><dd>{harness.data.name}{d.harnessVersion && <code>{d.harnessVersion}</code>}</dd></div>
+        {d.mode && <div><dt>how</dt><dd>{d.mode}</dd></div>}
+        {d.startingPoint && <div><dt>starting point</dt><dd>{d.startingPoint}</dd></div>}
+        {facts.map((f) => <div><dt>{f.k}</dt><dd>{f.v}</dd></div>)}
+        <div><dt>date</dt><dd>{day(d.date)}</dd></div>
+      </dl>
+      <p class="meta" style="margin-top: 16px"><a href={view.href}>test details and rubric →</a></p>
+    </div>
+  </section>
+
   <section class="split">
     <div>
       <h2 class="h2">notes</h2>
       <div class="prose"><Content /></div>
-      {restVisual.length > 0 && (
-        <div class="more-media">
-          {restVisual.map((a) => <figure><Media a={a} title={name} />{'caption' in a && a.caption && <figcaption class="meta">{a.caption}</figcaption>}</figure>)}
-        </div>
-      )}
     </div>
     <div>
       <h2 class="h2">rubric</h2>
       <div class="crit">
-        {c.data.rubric.map((k) => (
-          <div class="c">
-            <span class="k">{k.label}</span>
-            <span class="n">{d.scores[k.key]}</span>
-            <span class="track"><i style={`width:${(d.scores[k.key] / MAX) * 100}%`}></i></span>
-            <span class="d">{k.desc}</span>
-          </div>
-        ))}
+        {c.data.rubric.map((k) => {
+          const v = d.scores?.[k.key];
+          return (
+            <div class="c">
+              <span class="k">{k.label}</span>
+              <span class="n">{v ?? '—'}</span>
+              <span class="track">{v != null && <i style={`width:${(v / MAX) * 100}%`}></i>}</span>
+              <span class="d">{k.desc}</span>
+            </div>
+          );
+        })}
       </div>
-      {statsRow.length > 0 && (
-        <div class="stats">
-          {statsRow.map((s) => <div><span class="meta">{s.k}</span><b>{s.v}</b></div>)}
-        </div>
-      )}
     </div>
   </section>
 
-  <nav class="more" aria-label="related runs">
-    <div>
-      {elsewhere.map((r) => <a href={r.href}>{r.challenge.data.short ?? r.challenge.data.title} <b>{fmt(r.total)}</b></a>)}
-    </div>
-    <div>
-      {above && <a href={above.href}>← {ordinal(above.place)} · {above.model.data.name} {above.harness.data.name} <b>{fmt(above.total)}</b></a>}
-      {below && <a href={below.href}>{ordinal(below.place)} · {below.model.data.name} {below.harness.data.name} <b>{fmt(below.total)}</b> →</a>}
-    </div>
-  </nav>
+  {(elsewhere.length > 0 || above || below) && (
+    <nav class="more" aria-label="related runs">
+      <div>
+        {elsewhere.map((r) => <a href={r.href}>{r.challenge.data.short ?? r.challenge.data.title} <b>{fmt(r.total)}</b></a>)}
+      </div>
+      <div>
+        {above && <a href={above.href}>← {ordinal(above.place)} · {above.model.data.name} {above.harness.data.name} <b>{fmt(above.total)}</b></a>}
+        {below && <a href={below.href}>{ordinal(below.place)} · {below.model.data.name} {below.harness.data.name} <b>{fmt(below.total)}</b> →</a>}
+      </div>
+    </nav>
+  )}
 </Base>

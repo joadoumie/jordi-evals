@@ -12,9 +12,3 @@ cursor:
   name: cursor
   vendor: anysphere
   url: https://cursor.com
-
-# --- placeholder used only by the example challenge ---
-example-harness-x:
-  name: harness-x
-  vendor: example
-  example: true

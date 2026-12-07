@@ -12,3 +12,6 @@ cursor:
   name: cursor
   vendor: anysphere
   url: https://cursor.com
+antigravity:
+  name: antigravity
+  vendor: google

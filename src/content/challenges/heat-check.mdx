@@ -1,0 +1,98 @@
+---
+title: heat check, a trick-shot roguelike
+short: heat check
+summary: a basketball roguelike in one html file. physics, game feel, perks, bosses, synth audio. one prompt, no assets.
+category: game
+status: running
+date: 2026-12-06
+tags: [canvas, physics, roguelike, webaudio, one-shot]
+prompt: |
+  Build "heat check", a basketball trick-shot roguelike that runs in the browser. I want something I'd actually send to a friend, not a tech demo. Where this spec is precise, follow it. Where it's silent, use your own taste and push it further.
+
+  ## deliverable
+  - A single self-contained `index.html` in the current directory. Vanilla JS and canvas (or WebGL). No libraries, no build step, no network requests, no external images, fonts or audio files. Generate everything in code.
+  - It will be embedded in a 16:9 iframe with `sandbox="allow-scripts"` only. So: no localStorage, sessionStorage or cookies, no alert/confirm/prompt, no pointer lock, no popups.
+  - Design for a 1600x900 logical canvas that scales and letterboxes to any size, stays sharp on high-DPI screens, and works with both mouse and touch.
+  - 60 fps on a normal laptop.
+
+  ## the shot
+  - Side view. Drag anywhere and pull back like a slingshot, release to shoot. Show power and angle while dragging. Let me cancel a drag.
+  - While aiming, show a dotted preview of only the first third or so of the flight. The preview must match the real flight exactly.
+  - Real physics on a fixed timestep: gravity, spin, and a ball that behaves differently off the rim, the backboard and the floor. The rim is two solid points, so the ball can rattle in, rim out, roll around and drop. The ball must never tunnel through anything, even at max power.
+  - A simulated net that reacts to the ball.
+  - A basket only counts if the ball goes down through the hoop. Distinguish a swish, a bank shot and a rim-in.
+  - The shooting spot changes from shot to shot.
+
+  ## scoring and heat
+  - 2 points, or 3 from behind the arc. +1 for a swish, +1 for a bank, +1 for each court gadget the ball touches on the way in.
+  - Consecutive makes build heat: x1, x1.5, x2, then "on fire" at x3. A miss resets it.
+  - Heat has to be felt, not just displayed. The ball, trail, court, crowd and music all change as it climbs, and losing it should hurt.
+  - Show the math for each basket as it lands.
+
+  ## the run
+  - A run is 8 courts. Each court has a target score and a limited number of balls. Hit the target to advance, run out of balls and the run is over.
+  - Each court adds or recombines a mechanic: moving hoop, wind (shown clearly), bumpers, a defender who jumps to block, breakable glass, portals, low gravity. Add at least one mechanic of your own.
+  - Court 4 and court 8 are boss courts. Court 4 is "the rim protector", a huge defender with a readable pattern you can learn and beat. Court 8 is "prod is down", where the arena itself is failing around you. Both need an intro, their own music and a satisfying defeat.
+  - Between courts, pick 1 of 3 upgrades, called "commits". Make at least 15, with real synergies and a few with a downside. Include these, plus your own:
+    - `autocomplete`: longer aim preview
+    - `git revert`: once per court, take back a miss and keep your heat
+    - `try/catch`: a miss drops heat by one level instead of resetting it
+    - `fork()`: once per court, split the ball in two mid-air
+    - `sudo`: wider rim, higher targets
+    - `--force`: the ball smashes through the first thing in its way
+  - Owned commits stay visible on screen and show when they trigger.
+  - Courts 1 and 2 should be winnable by someone who has never played. Court 8 should be hard. A winning run takes about 8 to 12 minutes.
+  - Runs are seeded. The same seed gives the same courts, shooting spots and upgrade offers. Show the seed on the end screen and let me type one in on the title screen.
+
+  ## look
+  - Dark arena, near-black #0e0e10, gold #e2b714 as the one accent, ivory and greys for the rest, plus one warning color where you truly need it.
+  - A developer's terminal meets a night game: monospace type, lowercase copy, a dry sense of humor, an ASCII crowd or court detail that reacts to what happens.
+  - The title screen shows `> heat check▌` with a blinking gold caret and something alive behind it.
+  - A ball with seams that visibly spins, lighting and shadows that ground it, and smooth transitions between every screen. No emoji, no default browser UI.
+
+  ## feel and sound
+  - Squash and stretch, impact particles, screen shake and hit-stop used with restraint, slow motion on the shot that clears a court.
+  - All audio synthesized with WebAudio: rim clang that varies with impact speed, backboard thud, swish, bounces, crowd, and a music loop that gains layers with heat.
+  - A first-time player should understand the game within ten seconds without reading a wall of text.
+
+  ## controls
+  - `r` restart run, `m` mute, `p` or `esc` pause, with on-screen buttons for touch.
+  - The backtick key toggles a debug overlay: colliders, fps, seed, ball velocity. While it's open, `1`-`8` jump to that court, `h` maxes heat and `c` opens the commit picker.
+
+  ## how to work
+  - Don't ask me questions. Make the calls yourself and finish it.
+  - Test your own work with whatever tools you have. If you can open it in a browser and take screenshots, do that, play every court, and fix what looks or feels wrong.
+  - Keep iterating until you'd be proud to put your name on it.
+  - When you're done, tell me briefly what you built, what you verified and how, and anything that's weak, broken or untested.
+rubric:
+  - key: feel
+    label: feel
+    desc: is shooting fun on its own? drag, arc, rim physics, net, impact, sound.
+  - key: looks
+    label: looks
+    desc: art direction and polish. would i screenshot it?
+  - key: depth
+    label: depth
+    desc: do heat, commits and bosses make me want another run? is the difficulty fair?
+  - key: brief
+    label: brief
+    desc: how much of the spec actually exists, checked line by line with the debug overlay.
+  - key: solid
+    label: solid
+    desc: bugs, tunneling, soft locks, frame drops, preview lying. does the closing report match reality?
+---
+
+a one-shot game build. same words go to every run.
+
+## setup
+
+- each run starts in its own empty folder, outside this repo, so nobody reads the rubric or someone else's game.
+- one prompt. if a run stalls or stops early, the only nudge is `keep going`, and it gets recorded.
+- the build gets copied to `public/play/heat-check/<run>/index.html` with a 16:9 poster.
+
+## scoring pass
+
+- one blind run to see if the game teaches itself.
+- one run with the backtick overlay: visit all 8 courts, check the commits, max out heat.
+- same seed twice, to see if it really is the same run.
+- a handful of max-power shots at the rim and walls, looking for tunneling.

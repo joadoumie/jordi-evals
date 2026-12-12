@@ -5,6 +5,7 @@ import Media from '../../../components/Media.astro';
 import { loadChallenges, loadRuns, isScored, type RunView } from '../../../lib/data';
 import { day, fmt, ordinal, MAX } from '../../../lib/scores';
 import { url } from '../../../lib/url';
+import { usageLines, usageTokens } from '../../../lib/usage';
 
 export async function getStaticPaths() {
   const runs = await loadRuns();
@@ -35,17 +36,24 @@ const above = run.place ? scored[run.place - 2] : undefined;
 const below = run.place ? scored[run.place] : undefined;
 
 const s = d.stats;
+const n = (x: number) => x.toLocaleString('en-US');
+const money = (x: number) => `$${x.toFixed(2)}`;
 const facts = [
   s.minutes != null && { k: 'time', v: `${s.minutes} min` },
   { k: 'nudges', v: String(run.nudgeCount) },
-  s.outputTokens != null && { k: 'output tokens', v: s.outputTokens.toLocaleString('en-US') },
-  s.tokens != null && { k: 'tokens', v: s.tokens.toLocaleString('en-US') },
-  s.costUsd != null && { k: 'cost', v: `$${s.costUsd.toFixed(2)}` },
 ].filter(Boolean) as { k: string; v: string }[];
+
+// tokens & cost: one line per billed token class, cost computed from the rates
+const u = s.usage;
+const lines = u ? usageLines(u) : [];
+const rateLine = lines
+  .filter((l) => l.rate != null)
+  .map((l) => `$${Number.isInteger(l.rate) ? l.rate : l.rate!.toFixed(2)} ${l.k.replace(/s$/, '')}`)
+  .join(' · ');
 const metaLine = [
   day(d.date),
   s.minutes != null && `${s.minutes} min`,
-  s.costUsd != null && `$${s.costUsd.toFixed(2)}`,
+  run.cost != null && money(run.cost),
   `${run.nudgeCount} nudge${run.nudgeCount === 1 ? '' : 's'}`,
 ]
   .filter(Boolean)
@@ -131,6 +139,39 @@ const metaLine = [
         {facts.map((f) => <div><dt>{f.k}</dt><dd>{f.v}</dd></div>)}
         <div><dt>date</dt><dd>{day(d.date)}</dd></div>
       </dl>
+
+      <h3 class="h3" id="usage">tokens & cost</h3>
+      {u ? (
+        <>
+          <dl class="kv usage">
+            {u.calls != null && <div><dt>api calls</dt><dd>{n(u.calls)}</dd></div>}
+            {lines.map((l) => (
+              <div>
+                <dt>{l.k}</dt>
+                <dd>
+                  {n(l.tokens)}
+                  {l.k === 'output' && u.reasoning != null && <code>{n(u.reasoning)} reasoning</code>}
+                  <span class="usd">{money(l.usd)}</span>
+                </dd>
+              </div>
+            ))}
+            <div class="sum"><dt>total</dt><dd>{n(usageTokens(u))}<span class="usd">{money(run.cost ?? 0)}</span></dd></div>
+          </dl>
+          <p class="meta usage-note">
+            at {rateLine} per million tokens{u.ratesSource && <> (<a href={u.ratesSource} target="_blank" rel="noopener">rates</a>)</>}.{u.note && ` ${u.note}`}
+          </p>
+        </>
+      ) : (
+        <>
+          {(s.outputTokens != null || s.costUsd != null) && (
+            <dl class="kv">
+              {s.outputTokens != null && <div><dt>output</dt><dd>{n(s.outputTokens)}</dd></div>}
+              {s.costUsd != null && <div><dt>cost</dt><dd>{money(s.costUsd)}</dd></div>}
+            </dl>
+          )}
+          <p class="nonudge">no full token breakdown recorded for this run.</p>
+        </>
+      )}
       <p class="meta" style="margin-top: 16px"><a href={view.href}>test details and rubric →</a></p>
     </div>
   </section>

@@ -212,6 +212,11 @@ a.media:hover img { transform: scale(1.02); }
 .kv dd { font-size: 15px; line-height: 1.5; color: var(--text); }
 .kv dd code, code.mid { font: 400 12px/1 var(--mono); color: var(--text-3); background: var(--surface); padding: 3px 7px; border-radius: 5px; margin-left: 8px; }
 code.mid { margin-left: 0; }
+.usage dd { display: flex; align-items: baseline; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.usage .usd { margin-left: auto; padding-left: var(--s3); color: var(--text-2); }
+.usage .sum dd, .usage .sum .usd { font-weight: 600; color: var(--text); }
+.usage-note { margin-top: var(--s2); }
+.usage-note a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- prose (mdx bodies, method page) ---------- */
 .prose { color: var(--text-2); max-width: 64ch; }

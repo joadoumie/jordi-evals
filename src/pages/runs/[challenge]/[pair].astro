@@ -42,7 +42,12 @@ const facts = [
   s.tokens != null && { k: 'tokens', v: s.tokens.toLocaleString('en-US') },
   s.costUsd != null && { k: 'cost', v: `$${s.costUsd.toFixed(2)}` },
 ].filter(Boolean) as { k: string; v: string }[];
-const metaLine = [day(d.date), s.minutes != null && `${s.minutes} min`, `${run.nudgeCount} nudge${run.nudgeCount === 1 ? '' : 's'}`]
+const metaLine = [
+  day(d.date),
+  s.minutes != null && `${s.minutes} min`,
+  s.costUsd != null && `$${s.costUsd.toFixed(2)}`,
+  `${run.nudgeCount} nudge${run.nudgeCount === 1 ? '' : 's'}`,
+]
   .filter(Boolean)
   .join(' · ');
 ---

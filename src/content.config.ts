@@ -64,7 +64,12 @@ const artifact = z.discriminatedUnion('type', [
 
 const runs = defineCollection({
   // src/content/runs/<challenge>/<model>--<harness>.md
-  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/runs' }),
+  loader: glob({
+    pattern: '**/*.{md,mdx}',
+    base: './src/content/runs',
+    // Keep version dots in model IDs like gpt-6.3-astra.
+    generateId: ({ entry }) => entry.replace(/\.mdx?$/, ''),
+  }),
   schema: z.object({
     challenge: reference('challenges'),
     model: reference('models'),

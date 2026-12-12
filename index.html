@@ -1,0 +1,2093 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#0e0e10" />
+    <title>heat check</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: #08080a;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        display: block;
+        width: min(100vw, 177.77778vh);
+        height: min(56.25vw, 100vh);
+        outline: none;
+      }
+      input {
+        position: fixed;
+        left: 35%;
+        top: 56%;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+        font-size: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      tabindex="0"
+      aria-label="heat check. pull down and left, release to shoot. press p to pause."
+    ></canvas>
+    <input aria-label="run seed" maxlength="12" autocomplete="off" spellcheck="false" autocapitalize="off" />
+    <script>
+      'use strict';
+      const canvas = document.querySelector('canvas'),
+        field = document.querySelector('input');
+      let ctx = canvas.getContext('2d', { alpha: false });
+      const W = 1600,
+        H = 900,
+        F = 744,
+        R = 26,
+        ARC = 596,
+        TAU = 2 * Math.PI,
+        PI = Math.PI,
+        gold = '#e2b714',
+        cream = '#f5f1df',
+        dim = '#aaa9a6',
+        black = '#0e0e10',
+        red = '#ff634c',
+        { sin, cos, sqrt, abs, floor, round, min, max, hypot, atan2 } = Math,
+        clamp = (x, a, b) => max(a, min(x, b)),
+        mix = (a, b, t) => a + (b - a) * t,
+        fmt = (n) => String(n).padStart(2, '0'),
+        rand = (a, b) => mix(a, b, Math.random());
+      function seeded(str) {
+        let v = 1779033703;
+        for (const c of str) v = Math.imul(v ^ c.charCodeAt(0), 3432918353);
+        return () => {
+          v = (v + 0x6d2b79f5) | 0;
+          let t = Math.imul(v ^ (v >>> 15), 1 | v);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function surface(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+      function fit() {
+        let k = min(2.5, (canvas.clientWidth * devicePixelRatio) / W);
+        canvas.width = round(W * k);
+        canvas.height = round(H * k);
+        ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+      }
+      addEventListener('resize', fit);
+      fit();
+      function rect(x, y, w, h, c) {
+        ctx.fillStyle = c;
+        ctx.fillRect(x, y, w, h);
+      }
+      function disk(x, y, r, c) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, TAU);
+        ctx.fill();
+      }
+      function oval(x, y, w, h, c) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.ellipse(x, y, w, h, 0, 0, TAU);
+        ctx.fill();
+      }
+      function stroke(x, y, a, b, c, w = 2) {
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(a, b);
+        ctx.stroke();
+      }
+      function poly(c, ...pts) {
+        ctx.beginPath();
+        ctx.moveTo(...pts[0]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
+        ctx.closePath();
+        ctx.fillStyle = c;
+        ctx.fill();
+      }
+      function tint(x, y, r, c) {
+        let g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, c);
+        g.addColorStop(1, c.slice(0, 7) + '00');
+        rect(x - r, y - r, r * 2, r * 2, g);
+      }
+      function grad(y, a, b, d) {
+        let g = ctx.createLinearGradient(0, y, 0, d);
+        g.addColorStop(0, a);
+        g.addColorStop(1, b);
+        return g;
+      }
+      function print(s, x, y, size = 22, c = cream, align = 'left', bold = false) {
+        ctx.font =
+          (bold ? 'bold ' : '') + size + 'px "SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace';
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = c;
+        ctx.fillText(s, x, y);
+      }
+      function cut(x, y, w, h, c, r = 7) {
+        rect(x + r, y, w - r * 2, h, c);
+        rect(x, y + r, r, h - r * 2, c);
+        rect(x + w - r, y + r, r, h - r * 2, c);
+      }
+      function pixelLine(x, y, u, v, color, s = 4) {
+        let n = max(abs(u - x), abs(v - y)) / s;
+        for (let i = 0; i <= n; i++)
+          rect(round(mix(x, u, i / n) / s) * s, round(mix(y, v, i / n) / s) * s, s, s, color);
+      }
+      const letters = {
+        '>': ['10000', '11000', '01100', '00110', '00011', '00110', '01100', '11000', '10000'],
+        h: [
+          '1100000',
+          '1100000',
+          '1100000',
+          '1111110',
+          '1111111',
+          '1100011',
+          '1100011',
+          '1100011',
+          '1100011',
+        ],
+        e: [
+          '0000000',
+          '0000000',
+          '0000000',
+          '0111110',
+          '1100011',
+          '1111111',
+          '1100000',
+          '1100011',
+          '0111110',
+        ],
+        a: [
+          '0000000',
+          '0000000',
+          '0000000',
+          '0111110',
+          '0000011',
+          '0111111',
+          '1100011',
+          '1100011',
+          '0111111',
+        ],
+        t: ['001100', '001100', '001100', '111111', '001100', '001100', '001100', '001101', '000110'],
+        c: [
+          '0000000',
+          '0000000',
+          '0000000',
+          '0111110',
+          '1100011',
+          '1100000',
+          '1100000',
+          '1100011',
+          '0111110',
+        ],
+        k: [
+          '1100000',
+          '1100000',
+          '1100000',
+          '1100011',
+          '1100110',
+          '1111100',
+          '1100110',
+          '1100011',
+          '1100011',
+        ],
+      };
+      const wordmark = surface(170, 18);
+      let logoWidth = 0;
+      {
+        const ink = wordmark.getContext('2d');
+        for (const ch of '>heat check') {
+          if (ch === ' ') {
+            logoWidth += 7;
+            continue;
+          }
+          const a = letters[ch];
+          ink.fillStyle = ch === '>' ? gold : cream;
+          a.forEach((row, i) => {
+            for (let j = 0; j < row.length; j++) if (+row[j]) ink.fillRect(logoWidth + j * 2, i * 2, 2, 2);
+          });
+          logoWidth += (a[0].length + (ch === '>' ? 2 : 1)) * 2;
+        }
+      }
+      function logo(x, y, s, blink = true) {
+        ctx.drawImage(wordmark, x, y, 85 * s, s * 9);
+        if (!blink || time % 1.1 < 0.74) rect(x + (logoWidth / 2 + 1) * s, y, s * 2, s * 9, gold);
+      }
+      // Quantized lighting on a sphere. The four seam planes rotate with the ball.
+      const sprites = new Map();
+      function leather(n, phase) {
+        let id = n + '_' + phase;
+        if (sprites.has(id)) return sprites.get(id);
+        const c = surface(n, n),
+          p = c.getContext('2d'),
+          a = (phase * TAU) / 96 - 0.43,
+          rng = seeded('pebble');
+        const shades = [
+          '#452a08',
+          '#744406',
+          '#9e6206',
+          '#bb8106',
+          '#d29d08',
+          '#e2b714',
+          '#f4cb33',
+          '#ffe576',
+          '#fff4bb',
+        ];
+        for (let j = 0; j < n; j++)
+          for (let i = 0; i < n; i++) {
+            const x = ((i + 0.5) * 2) / n - 1,
+              y = ((j + 0.5) * 2) / n - 1,
+              q = x * x + y * y;
+            if (q > 1) continue;
+            let z = sqrt(1 - q),
+              u = x * cos(a) + y * sin(a),
+              v = -x * sin(a) + y * cos(a),
+              b = u * 0.943 + z * 0.333,
+              d = z * 0.943 - u * 0.333,
+              h = v * 0.975 - d * 0.222,
+              w = d * 0.975 + v * 0.222,
+              seam = min(abs(b), abs(h), abs(abs(h) * 0.66 - w * 0.75)),
+              th = max(0.031, 1.08 / n);
+            let L = -x * 0.43 - y * 0.72 + z * 0.45,
+              light = floor(3.1 + L * 3.6 + (rng() - 0.5) * 0.72);
+            if (q > 0.84 && x > 0) light += 1.7;
+            if (q > 0.91 && y < 0.15) light += 1.8;
+            if (q > 0.956) light = 7;
+            if ((x + 0.44) ** 2 + (y + 0.61) ** 2 < 0.028 && rng() > 0.35) light = 8;
+            let col = shades[clamp(floor(light), 0, 8)];
+            if (seam < th * 1.6) col = shades[clamp(floor(light) + 1, 0, 8)];
+            if (seam < th) col = '#19150d';
+            if (q > 0.99) col = '#191409';
+            p.fillStyle = col;
+            p.fillRect(i, j, 1, 1);
+          }
+        sprites.set(id, c);
+        return c;
+      }
+      function ballArt(x, y, r, a, squash = 0) {
+        let img = leather(r > 90 ? 88 : 40, ((round((a / TAU) * 96) % 96) + 96) % 96);
+        let w = r * (1 + squash),
+          h = r * (1 - squash);
+        oval(x, y, w + 2, h + 2, '#100e09');
+        ctx.drawImage(img, x - w, y - h, 2 * w, 2 * h);
+      }
+      // The static stands, trusses and parquet are cached. Fans and light move independently.
+      const arena = surface(1600, 900),
+        fans = [];
+      function stadium() {
+        let prev = ctx;
+        ctx = arena.getContext('2d');
+        let r = seeded('nosebleeds');
+        rect(0, 0, W, H, grad(0, '#0c0c0f', '#242428', 640));
+        for (let x = -400; x < 2100; x += 125) stroke(800, -540, x, 350, '#ffffff08', 5);
+        for (let row = 0; row < 3; row++) {
+          for (let x = 0; x < W; x += 8) {
+            let depth = abs(x - 800) / 800,
+              y = round((382 + row * 119 - depth * depth * (180 - row * 54)) / 4) * 4;
+            rect(x, y, 8, 160, '#111114');
+            rect(x, y, 8, 6, '#3a3a40');
+            rect(x, y + 6, 8, 9, '#1c1c20');
+            if (row !== 1 || x % 24) rect(x, y + 7, 8, 3, row === 1 ? '#866919' : '#494950');
+            for (let i = 0; i < 5; i++) {
+              let cy = y + 25 + i * 21 + floor(r() * 4) * 2,
+                sz = 4 + row;
+              if (r() < 0.18) continue;
+              let l = floor(23 + r() * 29);
+              rect(x, cy, sz, sz, 'rgb(' + l + ',' + l + ',' + (l + 3) + ')');
+              rect(x - 1, cy + sz + 2, sz + 1, 9, '#1d1d21');
+              if (r() < 0.018) rect(x, cy, 4, 3, r() < 0.6 ? '#a68b2c' : '#929291');
+              if (i % 2 === 0 && x % 24 === 0) fans.push({ x, y: cy, n: r(), row });
+            }
+          }
+        }
+        for (let side of [-1, 1]) {
+          ctx.save();
+          if (side < 0) {
+            ctx.translate(1600, 0);
+            ctx.scale(-1, 1);
+          }
+          for (let i = 0; i < 2; i++) {
+            let x = 100 + i * 296,
+              y = 100 + i * 104;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(0.32);
+            let s = i ? 0.62 : 1;
+            ctx.scale(s, s);
+            rect(-120, -36, 240, 79, '#08080b');
+            for (let j = -112; j < 110; j += 28)
+              for (let k = -30; k < 35; k += 23) {
+                rect(j, k, 22, 16, '#838382');
+                rect(j + 2, k + 2, 18, 12, '#e4e2d7');
+              }
+            ctx.restore();
+            tint(x, y, 184 * s, '#fff9de39');
+            poly(
+              grad(y, '#ffffef13', '#ffffff00', 730),
+              [x - 95 * s, y],
+              [x + 100 * s, y + 30],
+              [x + 665, 744],
+              [x + 100, 744],
+            );
+          }
+          ctx.restore();
+        }
+        rect(0, 704, W, 40, '#101012');
+        rect(0, 704, W, 3, '#37373a');
+        for (let x = 0; x < W; x += 16) rect(x, 714, 10, 18, '#17171a');
+        rect(0, F, W, 156, grad(F, '#3b3936', '#161618', 900));
+        for (let j = 0; j < 1200; j++)
+          rect(r() * W, F + r() * 156, r() * 115 + 5, 1, r() < 0.5 ? '#ffffff06' : '#00000012');
+        for (let x = -400; x < 2050; x += 80) stroke(x, F, 800 + (x - 800) * 1.63, 900, '#09090b66');
+        for (let j of [0, 13, 33, 61, 100, 154]) rect(0, F + j, W, 2, '#09090b60');
+        for (let x of [180, 420, 1180, 1420]) {
+          for (let i = 0; i < 190; i++)
+            rect(x + (r() - 0.5) * 202, F + r() * 154, 1 + r() * 60, 1 + r() * 2, '#fff5dc0c');
+        }
+        rect(0, F, W, 4, '#a6a39b');
+        rect(0, 858, W, 4, '#827f77');
+        stroke(1040, F, 1110, 835, '#8c8a82', 4);
+        rect(1110, 833, 500, 5, '#8c8a82');
+        ctx.strokeStyle = '#88867f';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(1070, 793, 110, 45, 0, PI / 2, PI * 1.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(1350, F, 1350 - ARC, 159, 0, PI * 0.74, PI);
+        ctx.stroke();
+        ctx = prev;
+      }
+      stadium();
+      let time = 0,
+        stars = Array.from({ length: 74 }, () => [rand(0, 1600), rand(170, 690), rand(0, 10)]);
+      function stands(h, cheer = 0) {
+        ctx.drawImage(arena, 0, 0);
+        if (h) {
+          tint(800, 640, 825, '#e2b714' + ['00', '0c', '1b', '2f'][h]);
+          rect(0, 733, 1600, 3 + h, gold);
+        }
+        for (let f of fans) {
+          if (f.y > 696) continue;
+          let jump = cheer > 0 || sin(time * 3 + f.x * 0.012 + f.n * 1.6) > 1 - 0.09 * h;
+          if (!jump && f.n > 0.4) continue;
+          let y = f.y - (jump ? abs(sin(f.n * 7 + time * 9)) * (6 + h * 4 + cheer * 9) : 0);
+          print(
+            jump ? '\\o/' : f.n < 0.2 ? '_o_' : '-o-',
+            f.x,
+            y,
+            13 + f.row * 2,
+            f.n < h * 0.15 + cheer * 0.4 ? '#d8b442' : jump ? '#8e8c84' : '#39393f',
+            'center',
+            true,
+          );
+        }
+        for (let [x, y, n] of stars) {
+          if (sin(time * (2 + h) + n * 73) > 0.96 - h * 0.03) {
+            rect(x - 5, y, 12, 2, '#ffffff88');
+            rect(x, y - 5, 2, 12, cream);
+          }
+        }
+      }
+      function titleHoop() {
+        ctx.save();
+        ctx.translate(1322, 598);
+        // Board, metal stays and a hand-laced net
+        poly('#18181cf0', [122, -258], [290, -353], [290, 12], [122, 18]);
+        for (let [x, y, a, b] of [
+          [124, -258, 292, -354],
+          [124, -258, 124, 18],
+          [124, 18, 294, 12],
+          [172, -128, 285, -162],
+          [172, -128, 172, 1],
+        ]) {
+          pixelLine(x, y, a, b, '#777779', 8);
+          pixelLine(x, y, a, b, '#cac8ba', 4);
+        }
+        rect(169, -18, 140, 23, '#7e5706');
+        rect(169, -18, 140, 7, gold);
+        let netPt = (i, j) => [
+          cos((i * PI) / 9) * (166 - 14 * j) + j * 3,
+          sin((i * PI) / 9) * (22 - j * 2) + j * 35,
+        ];
+        for (let j = 0; j < 5; j++)
+          for (let i = 0; i < 18; i++) {
+            let a = netPt(i, j);
+            for (let k of [-1, 1]) pixelLine(...a, ...netPt(i + k, j + 1), i < 9 ? '#a9a79e' : '#414146', 4);
+          }
+        for (let i = 0; i < 40; i++) {
+          const pt = (t) => [cos((t * TAU) / 40) * 180, sin((t * TAU) / 40) * 24];
+          pixelLine(...pt(i), ...pt(i + 1), '#69400a', 14);
+          pixelLine(...pt(i), ...pt(i + 1), i < 20 ? gold : '#896009', 8);
+        }
+        ctx.restore();
+      }
+      function titleArt() {
+        stands(0);
+        titleHoop();
+        let fade = ctx.createLinearGradient(0, 0, 1380, 0);
+        for (let [t, c] of [
+          [0, '#0e0e10e8'],
+          [0.44, '#0e0e10fb'],
+          [0.68, '#0e0e10b8'],
+          [1, '#0e0e1000'],
+        ])
+          fade.addColorStop(t, c);
+        rect(0, 0, W, H, fade);
+        rect(0, 0, W, H, grad(690, '#0e0e1000', '#0e0e10a6', 900));
+        const bx = 1242 + sin(time * 0.75) * 12,
+          by = 330 + sin(time * 1.65) * 15;
+        tint(bx, by, 388, '#edb91339');
+        ctx.save();
+        ctx.translate(bx, by);
+        let r = seeded('dunk');
+        for (let i = 0; i < 108; i++) {
+          let dx = (r() * 586 + time * (48 + 100 * r())) % 586,
+            dy = r() * 342 - 172 + dx * 0.64;
+          let size = 3 + floor(r() * 4) * 3;
+          if (dx < 236 || dy > 445 || (dx > 451 && dy < 265)) continue;
+          rect(-dx, dy, size, size, dx > 465 ? '#84681666' : r() < 0.65 ? gold : cream);
+        }
+        for (let i = 0; i < 92; i++) {
+          let y = r() * 350 - 175,
+            x = -(85 + r() * 230 + 52 * sin(time * 3 + i)) * (1 - abs(y) / 370);
+          for (let j = 0; j < 13; j++) {
+            let u = x * (1 - j / 14),
+              v = y * 0.93 - u * 0.76;
+            rect(floor(u / 9) * 9, floor(v / 9) * 9, 18, 16, j < 4 ? '#845907' : j < 9 ? gold : '#ffe680');
+          }
+        }
+        ballArt(0, 0, 187, -0.16 + time * 0.27);
+        ctx.restore();
+      }
+      const courts = [
+        ['hello, court', 10, 10, 'pull down + left. aim for the gold tick.'],
+        ['moving parts', 18, 13, 'moving hoop   /   hit a bumper for +1'],
+        ['glass cannon', 30, 15, 'wind pushes sideways. glass breaks once.'],
+        ['the rim protector', 40, 17, 'watch the charge bar. shoot as he lands.'],
+        ['port forwarding', 48, 18, 'paired portals   /   watch the hands'],
+        ['moon build', 50, 20, 'low gravity   /   go easy on the power'],
+        ['merge conflict', 60, 20, 'rotating paddle   /   glass   /   portals'],
+        ['prod is down', 64, 20, 'wind reversals   /   falling debris   /   power cuts'],
+      ];
+      const library = {
+        autocomplete: ['see twice as much of the arc.', 'aim'],
+        'git revert': ['auto-undo your first miss each court. keep the ball and heat.', 'recovery'],
+        'try/catch': ['lose just one heat level on a miss.', 'recovery'],
+        'fork()': ['tap mid-flight to split a shot. both balls can score. once per court.', 'active'],
+        sudo: ['rim 24% wider. targets 15% higher.', 'trade-off'],
+        '--force': ['punch through the first obstacle on every shot.', 'physics'],
+        'cache hit': ['+1 point before heat on every bank.', 'score'],
+        'hot reload': ['open every court with at least x1.5 heat.', 'heat'],
+        malloc: ['two more balls per court.', 'supply'],
+        'stack trace': ['every gadget bonus is doubled.', 'score'],
+        'strict mode': ['+2 for a swish. rim-ins cost one point.', 'trade-off'],
+        'long long': ['+1 on shots from behind the arc.', 'score'],
+        tailwind: ['cut wind by 70%.', 'physics'],
+        overclock: ['+2 per basket on fire. one fewer ball per court.', 'trade-off'],
+        'garbage collect': ['recover a ball every third make per court.', 'supply'],
+        'rubber duck': ['a softer rim kills 45% more rebound speed.', 'physics'],
+        'double tap': ['consecutive swishes get +2 before heat.', 'score'],
+        'quick fix': ['first basket each court gets +3 before heat.', 'score'],
+        breakpoint: ['hoops, defenders and traps run 30% slower.', 'physics'],
+      };
+      let scene = 'title',
+        beforePause,
+        elapsed = 0,
+        fade = 0,
+        seed = '',
+        court = 1,
+        owned = [],
+        offers = [],
+        score = 0,
+        target = 6,
+        left = 10,
+        heat = 0,
+        total = 0,
+        makes = 0,
+        attempts = 0,
+        streak = 0,
+        record = 0,
+        cleared = 0,
+        roundMakes = 0,
+        lastClean = false,
+        shot = 0,
+        spot,
+        drag = null,
+        balls = [],
+        world,
+        used = {},
+        flash = {},
+        particles = [],
+        messages = [],
+        debug = false,
+        muted = false,
+        slow = 0,
+        stop = 0,
+        shake = 0,
+        crowd = 0,
+        celebrate = 0,
+        net = [],
+        outcome = null,
+        wait = 0,
+        blurb = '',
+        blurbTime = 0;
+      const has = (k) => owned.includes(k),
+        boss = () => court === 4 || court === 8,
+        mult = [1, 1.5, 2, 3],
+        dt = 1 / 240;
+      function newSeed() {
+        field.value = Math.random().toString(36).slice(2, 8);
+      }
+      newSeed();
+      function setScene(s) {
+        scene = s;
+        elapsed = 0;
+        drag = null;
+        fade = 0.28;
+        buttons = [];
+        hover = '';
+      }
+      function trigger(k) {
+        flash[k] = 1.2;
+      }
+      function hint(s) {
+        blurb = s;
+        blurbTime = 2.2;
+      }
+      function start() {
+        field.blur();
+        seed = field.value.trim() || Math.random().toString(36).slice(2, 8);
+        field.value = seed;
+        total = makes = attempts = record = streak = cleared = heat = 0;
+        owned = [];
+        lastClean = false;
+        enter(1);
+      }
+      function enter(n) {
+        court = n;
+        let [, goal, count] = courts[n - 1];
+        target = has('sudo') ? Math.ceil(goal * 1.15) : goal;
+        left = count + (has('malloc') ? 2 : 0) - (has('overclock') ? 1 : 0);
+        used = {};
+        flash = {};
+        roundMakes = score = 0;
+        slow = stop = shake = celebrate = crowd = 0;
+        if (has('hot reload') && heat < 1) {
+          heat = 1;
+          trigger('hot reload');
+        }
+        for (const k of ['sudo', 'malloc', 'overclock', 'breakpoint', 'tailwind']) if (has(k)) trigger(k);
+        world = { t: 0, glass: true, phase: seeded(seed + 'phase' + n)() * TAU };
+        balls = [];
+        particles = [];
+        messages = [];
+        net = Array.from({ length: 7 }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
+        shot = 0;
+        nextBall();
+        setScene(boss() ? 'intro' : 'play');
+        hint(courts[n - 1][3]);
+        blurbTime = 4.5;
+        beat = 0;
+        nextBeat = 0;
+        sound(boss() ? 'boss' : 'start');
+      }
+      function nextBall() {
+        let rng = seeded(seed + 'spot' + court + '-' + shot);
+        let index = (floor(seeded(seed + 'order' + court)() * 5) + shot * 3) % 5;
+        let x = [296, 415, 528, 656, 758][index] + floor(rng() * 64) - 32;
+        if (court === 1 && shot === 0) x = 480;
+        if (court === 5 || court === 7) x -= 70;
+        if (court === 8) x -= 55;
+        spot = { x, y: round(646 - rng() * 74) };
+        outcome = null;
+        wait = 0;
+        balls = [];
+        drag = null;
+      }
+      function picker() {
+        const r = seeded(seed + 'commits' + court),
+          deck = Object.keys(library).filter((k) => !has(k));
+        offers = Array.from({ length: 3 }, () => deck.splice(floor(r() * deck.length), 1)[0]);
+        setScene('pick');
+        sound('start');
+      }
+      function choose(i) {
+        if (scene !== 'pick') return;
+        if (owned.length >= 7) owned.shift();
+        owned.push(offers[i]);
+        enter(min(8, court + 1));
+        trigger(offers[i]);
+      }
+      function geometry(w) {
+        let t = w.t * (has('breakpoint') ? 0.7 : 1),
+          a = w.phase,
+          m = court,
+          x = 1262,
+          y = 432,
+          width = [0, 224, 210, 189, 184, 179, 174, 170, 160][m] * (has('sudo') ? 1.24 : 1),
+          wind = 0,
+          g = m === 6 ? 810 : 1320,
+          obs = [],
+          portals = [],
+          def = null,
+          storm = 0;
+        if (m === 2) y += 65 * sin(t * 1.35 + a);
+        if (m === 3 || m === 5) wind = (cos(a) > 0 ? 1 : -1) * (m === 3 ? 184 : 115);
+        if (m === 6) {
+          x += 72 * sin(t * 1.35 + a);
+          y += 48 * sin(t * 1.8);
+        }
+        if (m === 8) {
+          x += 68 * sin(t * 1.65 + a);
+          y += 77 * sin(t * 2.05);
+          storm = (t + a) % 5;
+          wind = 214 * (floor((t + a) / 5) % 2 ? 1 : -1);
+        }
+        if (has('tailwind')) wind *= 0.3;
+        const box = (id, x, y, b, h, type = id) => obs.push({ type, id, x, y, b, h }),
+          orb = (id, x, y, r, type = id) => obs.push({ type, id, x, y, r });
+        if (m === 2 || m === 6 || m === 8) orb('pad', 909, m === 6 ? 475 : 526, 45);
+        if (m === 6) orb('pad2', 730, 179, 49, 'pad');
+        if ((m === 3 || m === 7) && w.glass) box('glass', 903, 282, 18, 198);
+        if (m === 5 || m === 7) {
+          portals = [
+            { x: 747, y: 337 },
+            { x: 1078, y: 202 },
+          ];
+        }
+        if (m === 7) {
+          for (let i = -4; i <= 4; i++)
+            orb('rotor', 806 + 21 * i * cos(t * 2.5 + a), 502 + 21 * i * sin(t * 2.5 + a), 17, 'rotor');
+        }
+        if (m === 4 || m === 5) {
+          let big = m === 4,
+            period = big ? 4.5 : 3.6,
+            p = (t + a) % period,
+            load = clamp((p - 1.4) / 0.95, 0, 1),
+            jump = p > 2.35 ? sin(((p - 2.35) / (period - 2.35)) * PI) : 0,
+            size = big ? 1 : 0.64,
+            x = big ? 1002 : 973,
+            y = F - size * 246 - jump * (big ? 319 : 251) + size * 23 * load * (1 - jump);
+          def = { big, p, load, jump, size, x, y };
+          box('block', x - 65 * size, y, 130 * size, 210 * size);
+          for (let k of [-1, 1]) box('block', x + (k * 89 - 17) * size, y - 68 * size, 34 * size, 172 * size);
+        }
+        if (m === 8) {
+          for (let i = 0; i < 2; i++) {
+            let p = (t + a + 2.5 * i) % 5,
+              xx = i ? 1060 : 801;
+            if (p < 2.5) box('crash' + i, xx, -86 + p * p * 154, 62, 72, 'fault');
+          }
+        }
+        const l = x - width / 2,
+          r = x + width / 2;
+        box('board', r + 24, y - 175, 16, 217);
+        orb('front', l, y, 8, 'rim');
+        orb('back', r, y, 8, 'rim');
+        return { x, y, l, r, obs, g, wind, def, portals, storm };
+      }
+      function shotVector() {
+        let dx = drag.x - drag.u,
+          dy = drag.y - drag.v,
+          d = hypot(dx, dy),
+          p = min(1, d / 326),
+          angle = atan2(-dy, dx);
+        return { vx: cos(angle) * 1450 * p, vy: -sin(angle) * 1450 * p, p, angle, d };
+      }
+      function makeBall(v) {
+        return {
+          x: spot.x,
+          y: spot.y,
+          vx: v.vx,
+          vy: v.vy,
+          theta: 0,
+          spin: -v.vx * 0.007,
+          age: 0,
+          bonus: [],
+          rim: false,
+          bank: false,
+          force: has('--force'),
+          skip: '',
+          warp: 0,
+          floors: 0,
+          trail: [],
+          squash: 0,
+          done: false,
+          scored: false,
+          from: spot.x < ARC ? 3 : 2,
+        };
+      }
+      function launch(v) {
+        if (left <= 0 || balls.length || v.d < 28) return;
+        balls = [makeBall(v)];
+        left--;
+        attempts++;
+        shot++;
+        blurbTime = 0;
+        sound('shoot');
+        outcome = { scored: 0, blocked: false };
+        if (has('autocomplete')) trigger('autocomplete');
+      }
+      function split() {
+        if (!canSplit()) return;
+        let b = balls[0];
+        used.fork = true;
+        trigger('fork()');
+        balls.push({ ...b, bonus: [...b.bonus], trail: [], vy: b.vy - 138, vx: b.vx * 0.94 });
+        burst(b.x, b.y, 27, gold);
+        sound('start');
+      }
+      function canSplit() {
+        return has('fork()') && !used.fork && balls.length === 1 && !balls[0].done && !balls[0].scored;
+      }
+      function contact(b, o) {
+        let u = b.x - (o.r ? o.x : clamp(b.x, o.x, o.x + o.b)),
+          v = b.y - (o.r ? o.y : clamp(b.y, o.y, o.y + o.h)),
+          d = hypot(u, v),
+          over = R + (o.r || 0) - d;
+        if (over <= 0) return;
+        return { nx: d ? u / d : 0, ny: d ? v / d : -1, over };
+      }
+      function bounce(b, nx, ny, e, mu, ox = 0, oy = 0) {
+        let ux = b.vx - ox,
+          uy = b.vy - oy,
+          v = ux * nx + uy * ny;
+        if (v >= 0) return 0;
+        let slip = uy * nx - ux * ny - b.spin * R,
+          fr = clamp(slip / 3, v * mu, -v * mu);
+        b.vx -= nx * (1 + e) * v - ny * fr;
+        b.vy -= ny * (1 + e) * v + nx * fr;
+        b.spin = clamp(b.spin + (fr * 2) / R, -23, 23);
+        return -v;
+      }
+      function bonus(b, id) {
+        if (!b.bonus.includes(id)) b.bonus.push(id);
+      }
+      // Identical stepping for ghosts and live balls. Motion is sliced into <= 4px
+      // intervals, including relative motion of the fastest obstacle (the falling tile).
+      function physics(b, w, old, g, live) {
+        if (b.done) return;
+        b.age += dt;
+        b.warp -= dt;
+        b.squash *= 0.9;
+        let n = Math.ceil(((hypot(b.vx, b.vy) + 820) * dt) / 4),
+          step = dt / n;
+        for (let j = 1; j <= n; j++) {
+          const py = b.y,
+            px = b.x,
+            prevY = mix(old.y, g.y, (j - 1) / n),
+            hy = mix(old.y, g.y, j / n);
+          b.vy += g.g * step;
+          b.vx += g.wind * step;
+          b.x += b.vx * step;
+          b.y += b.vy * step;
+          b.theta += b.spin * step;
+          if (b.y > F - R) {
+            b.y = F - R;
+            let speed = bounce(b, 0, -1, 0.56, 0.34);
+            b.vx *= 0.985;
+            if (speed > 80) {
+              b.floors++;
+              if (live) impact(b, 'floor', speed);
+            }
+            if (speed < 64 || b.floors >= 3) b.done = true;
+          }
+          for (let side of [-1, 1])
+            if (side < 0 ? b.x < R : b.x > W - R) {
+              b.x = side < 0 ? R : W - R;
+              let s = bounce(b, -side, 0, 0.61, 0.2);
+              if (live) impact(b, 'floor', s);
+            }
+          let skipping = false;
+          for (let i = 0; i < g.obs.length; i++) {
+            let o = g.obs[i],
+              type = o.type;
+            if (type === 'glass' && !w.glass) continue;
+            let prior = old.obs[i]?.id === o.id ? old.obs[i] : o,
+              dx = o.x - prior.x,
+              dy = o.y - prior.y;
+            if (abs(b.x - o.x) > R + (o.r || o.b) + 6 || abs(b.y - o.y) > R + (o.r || o.h) + 6) continue;
+            let hit = contact(
+              b,
+              dx || dy ? { ...o, x: o.x - dx * (1 - j / n), y: o.y - dy * (1 - j / n) } : o,
+            );
+            if (!hit) continue;
+            if (o.id === b.skip) {
+              skipping = true;
+              continue;
+            }
+            if (type !== 'rim' && type !== 'board') bonus(b, o.id);
+            if (type === 'glass') {
+              w.glass = false;
+              if (live) {
+                burst(o.x, o.y + 80, 58, cream, 130);
+                sound('glass');
+              }
+            }
+            if (type === 'rim') b.rim = true;
+            if (b.force) {
+              b.skip = o.id;
+              skipping = true;
+              b.force = false;
+              if (live) {
+                trigger('--force');
+                burst(b.x, b.y, 40, gold);
+              }
+              continue;
+            }
+            if (type === 'glass') {
+              b.vx *= 0.85;
+              b.vy *= 0.8;
+              continue;
+            }
+            if (type === 'rim' && live && has('rubber duck')) trigger('rubber duck');
+            if (type === 'board') b.bank = true;
+            if (type === 'block' && live) outcome.blocked = true;
+            const { nx, ny, over } = hit;
+            b.x += nx * (over + 0.01);
+            b.y += ny * (over + 0.01);
+            let e =
+              type === 'rim'
+                ? has('rubber duck')
+                  ? 0.33
+                  : 0.6
+                : type === 'board'
+                  ? 0.72
+                  : type === 'pad'
+                    ? 1.16
+                    : 0.68;
+            let speed = bounce(b, nx, ny, e, type === 'rim' ? 0.23 : 0.13, dx / dt, dy / dt);
+            if (live && speed > 62) impact(b, type, speed);
+          }
+          if (!skipping) b.skip = '';
+          // Interpolate the crossing against the moving rim, before any portal jump.
+          if (!b.scored && py < prevY && b.y >= hy && b.vy > 0) {
+            let ratio = (prevY - py) / (b.y - py + prevY - hy),
+              x = mix(px, b.x, ratio),
+              cx = mix(old.x, g.x, (j - 1 + ratio) / n);
+            if (abs(x - cx) < g.r - g.x - (b.skip === 'front' || b.skip === 'back' ? 0 : R + 7)) {
+              b.scored = true;
+              if (live) basket(b, g);
+            }
+          }
+          if (b.scored && b.y > hy && b.y < hy + 104) {
+            b.vx -= ((b.x - g.x) * 41 + b.vx * 9) * step;
+            b.vy *= 1 - 3 * step;
+          }
+          if (b.warp <= 0 && g.portals.length) {
+            let [p, q] = g.portals;
+            if (hypot(b.x - p.x, b.y - p.y) < 49) {
+              bonus(b, 'portal');
+              b.x = q.x;
+              b.y = q.y;
+              b.vx = abs(b.vx) * 0.67;
+              b.vy = max(70, -b.vy * 0.48);
+              b.warp = 0.24;
+              b.trail = [];
+              if (live) {
+                burst(p.x, p.y, 24, cream);
+                burst(q.x, q.y, 22, gold);
+                sound('warp');
+              }
+            }
+          }
+          let speed = hypot(b.vx, b.vy);
+          if (speed > 2070) {
+            b.vx *= 2070 / speed;
+            b.vy *= 2070 / speed;
+          }
+          if (b.done) break;
+        }
+        if (b.age > 5.4 || (b.floors && b.y > 630 && b.vy > 0) || (b.scored && b.y > F - 55)) b.done = true;
+        if (live && floor(b.age * 80) !== floor((b.age - dt) * 80)) {
+          b.trail.push([b.x, b.y]);
+          if (b.trail.length > 12 + heat * 6) b.trail.shift();
+        }
+      }
+      function preview(v) {
+        let w = { ...world },
+          b = makeBall(v),
+          path = [],
+          g = geometry(w),
+          end = 0;
+        for (let i = 0; i < 720; i++) {
+          w.t += dt;
+          let prev = g;
+          g = geometry(w);
+          physics(b, w, prev, g, false);
+          if (i % 10 === 9) path.push([b.x, b.y]);
+          if (!end && (b.scored || (b.vy > 0 && b.y >= g.y) || b.floors || b.rim || b.bank)) end = i + 1;
+          if (b.done || end) break;
+        }
+        return path.slice(0, max(1, round(path.length * (has('autocomplete') ? 0.69 : 0.345))));
+      }
+      // Sequenced synth voices and filtered noise share one master bus.
+      let ac,
+        bus,
+        noise,
+        beat = 0,
+        nextBeat = 0;
+      function unlock() {
+        if (!window.AudioContext) return;
+        if (!ac) {
+          ac = new AudioContext();
+          bus = ac.createGain();
+          bus.gain.value = muted ? 0 : 0.42;
+          const limit = ac.createDynamicsCompressor();
+          bus.connect(limit);
+          limit.connect(ac.destination);
+          noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+          let arr = noise.getChannelData(0);
+          for (let i = 0; i < arr.length; i++) arr[i] = rand(-1, 1);
+        }
+        if (ac.state === 'suspended') ac.resume().catch(() => {});
+      }
+      function mute() {
+        muted = !muted;
+        if (bus) bus.gain.setTargetAtTime(muted ? 0 : 0.42, ac.currentTime, 0.02);
+      }
+      function voice(f, d, v, type = 'sine', end = f, delay = 0, attack = 0.004) {
+        if (!ac || muted) return;
+        let t = ac.currentTime + delay,
+          g = ac.createGain(),
+          s;
+        if (type === 'noise') {
+          s = ac.createBufferSource();
+          s.buffer = noise;
+          let bp = ac.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.Q.value = 0.85;
+          bp.frequency.value = f;
+          s.connect(bp);
+          bp.connect(g);
+        } else {
+          s = ac.createOscillator();
+          s.type = type;
+          s.frequency.setValueAtTime(f, t);
+          s.frequency.exponentialRampToValueAtTime(max(1, end), t + d);
+          s.connect(g);
+        }
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(v, t + attack);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        g.connect(bus);
+        s.start(t);
+        s.stop(t + d + 0.01);
+      }
+      function sound(k, s = 500) {
+        if (!ac || muted) return;
+        let v = clamp(s / 820, 0.1, 1);
+        switch (k) {
+          case 'rim':
+            for (let f of [450, 771, 1190, 2054]) voice(f + s * 0.105, 0.42, v * 0.21, 'sine', f);
+            voice(3600, 0.08, v * 0.3, 'noise');
+            break;
+          case 'board':
+            voice(149, 0.25, 0.65 * v, 'triangle', 52);
+            voice(593, 0.115, 0.6 * v, 'noise');
+            break;
+          case 'floor':
+            voice(160, 0.21, v * 0.68, 'sine', 54);
+            voice(880, 0.1, v * 0.46, 'noise');
+            break;
+          case 'swish':
+            voice(4900, 0.45, 0.59, 'noise', 0, 0, 0.07);
+            voice(1800, 0.32, 0.35, 'noise', 0, 0.09, 0.03);
+            break;
+          case 'crowd':
+            voice(740, 1.85, 0.32 + 0.14 * heat, 'noise', 0, 0, 0.32);
+            voice(1700, 1.62, 0.22, 'noise', 0, 0.18, 0.25);
+            break;
+          case 'shoot':
+            voice(1100, 0.19, 0.16, 'noise');
+            break;
+          case 'start':
+          case 'warp':
+          case 'pad':
+            voice(330, 0.23, 0.25, 'triangle', 740);
+            voice(880, 0.2, 0.13, 'square', 880, 0.1);
+            break;
+          case 'glass':
+            for (let i = 0; i < 9; i++) voice(rand(1200, 3300), 0.34, 0.16, 'sine', 750, i * 0.022);
+            break;
+          case 'score':
+          case 'clear':
+            for (let [i, f] of (k === 'clear'
+              ? [330, 415, 494, 659, 830, 988, 1318]
+              : [494, 659, 988]
+            ).entries())
+              voice(f, 0.45, 0.22, 'triangle', f, 0.085 * i);
+            break;
+          case 'miss':
+            voice(185, 0.45, 0.22, 'triangle', 85);
+            break;
+          case 'cold':
+          case 'boss':
+            voice(104, 1.25, 0.28, 'sawtooth', 29);
+            voice(210, 1.2, 0.45, 'noise');
+            break;
+          default:
+            voice(86, 0.24, 0.48, 'triangle', 33);
+            voice(320, 0.17, 0.5, 'noise');
+        }
+      }
+      function music() {
+        if (!ac || muted || scene === 'pause' || scene === 'end' || scene === 'title') return;
+        let final = court === 8,
+          guard = court === 4,
+          tempo = final ? 144 : guard ? 88 : 106,
+          spd = 60 / tempo / 4;
+        if (nextBeat < ac.currentTime - 0.1) nextBeat = ac.currentTime;
+        while (nextBeat < ac.currentTime + 0.1) {
+          let d = max(0, nextBeat - ac.currentTime),
+            j = beat % 16,
+            root = (
+              final ? [55, 58.27, 49, 41.2] : guard ? [41.2, 41.2, 46.25, 38.89] : [55, 65.41, 49, 43.65]
+            )[floor(beat / 16) % 4];
+          if ((final ? [0, 3, 6, 8, 11, 14] : guard ? [0, 1, 7, 10] : [0, 6, 10]).includes(j))
+            voice(126, 0.26, 0.52, 'sine', 32, d);
+          if (j === 4 || j === 12) voice(1530, 0.17, 0.25, 'noise', 0, d);
+          if (j % 4 === 0 || j === 7 || j === 14)
+            voice(root * (j === 7 ? 2 : 1), spd * 3, 0.28, guard ? 'square' : 'triangle', root, d);
+          if (j % 2 === 0 || heat >= 2) voice(7140, 0.06, 0.065 + (j % 4) * 0.022, 'noise', 0, d);
+          if (heat && [2, 9, 14].includes(j))
+            for (let k of [4, 4.7568, 6]) voice(root * k, 0.47, 0.085, 'triangle', root * k, d);
+          if ((heat >= 2 || boss()) && j % 2 === 0) {
+            let n = (
+              final
+                ? [8, 8.48, 12, 8, 6, 8.48, 8, 4]
+                : guard
+                  ? [2, 2, 3, 2, 4, 3, 2, 1]
+                  : [6, 8, 9, 12, 8, 6, 4, 6]
+            )[j / 2];
+            voice(n * root, spd * 2, 0.048, guard ? 'sawtooth' : 'square', n * root, d);
+          }
+          if (heat === 3) voice(root * [8, 12, 16, 12][j % 4], spd, 0.083, 'triangle', root * 12, d);
+          beat++;
+          nextBeat += spd;
+        }
+      }
+      function burst(x, y, n, c, spread = 10) {
+        for (let i = 0; i < n; i++) {
+          let t = rand(0.27, 0.83);
+          particles.push({
+            x: x + rand(-spread, spread),
+            y: y + rand(-spread, spread),
+            vx: rand(-265, 265),
+            vy: rand(-440, 125),
+            life: t,
+            ttl: t,
+            r: rand(3, 10),
+            c: i % 4 ? c : cream,
+          });
+        }
+      }
+      function impact(b, k, s) {
+        sound(k, s);
+        b.squash = min(0.21, s / 5300);
+        if (s > 220) {
+          shake = max(shake, min(s / 190, 6));
+          if (k !== 'floor') stop = 0.025;
+          burst(b.x, b.y, k === 'floor' ? 5 : 11, k === 'rim' || k === 'pad' ? gold : dim);
+        }
+      }
+      function basket(b, g) {
+        let clean = !b.rim && !b.bank,
+          label = b.bank ? 'bank' : clean ? 'swish' : 'rim-in',
+          parts = [b.from + 'pt'],
+          base = b.from,
+          level = heat;
+        function add(k, n) {
+          base += n;
+          parts.push((n < 0 ? '−' : '+') + abs(n) + ' ' + k);
+        }
+        function perk(k, n) {
+          if (has(k)) {
+            add(k, n);
+            trigger(k);
+          }
+        }
+        if (clean) add('swish', 1);
+        if (b.bank) add('bank', 1);
+        if (b.bonus.length) add('gadget', b.bonus.length);
+        if (b.bank) perk('cache hit', 1);
+        if (clean) {
+          perk('strict mode', 2);
+          if (lastClean) perk('double tap', 2);
+        }
+        if (!clean && !b.bank) perk('strict mode', -1);
+        if (b.from === 3) perk('long long', 1);
+        if (b.bonus.length) perk('stack trace', b.bonus.length);
+        if (!roundMakes) perk('quick fix', 3);
+        if (level === 3) perk('overclock', 2);
+        let points = base * mult[level];
+        score += points;
+        total += points;
+        makes++;
+        roundMakes++;
+        outcome.scored++;
+        lastClean = clean;
+        if (outcome.scored === 1) {
+          heat = min(3, heat + 1);
+          record = max(record, ++streak);
+        }
+        if (roundMakes % 3 === 0 && has('garbage collect')) {
+          left++;
+          trigger('garbage collect');
+        }
+        messages.push({ label, points, parts, level, life: 2.05 });
+        crowd = 1.55;
+        shake = 4;
+        sound('swish');
+        sound('score');
+        sound('crowd');
+        burst(g.x, g.y + 15, 18 + heat * 6, gold, 52);
+        for (let i = 1; i < 7; i++) {
+          net[i].vy += i * 118;
+          net[i].vx += b.vx * 0.115 * i;
+        }
+        if (score >= target) {
+          slow = 1.07;
+          stop = 0.075;
+          shake = 8;
+          burst(g.x, g.y, 75, gold, 90);
+        }
+      }
+      function settle() {
+        if (!outcome.scored) {
+          let lost = heat;
+          if (has('git revert') && !used.undo) {
+            used.undo = true;
+            trigger('git revert');
+            left++;
+            hint('git revert  /  ball restored. heat saved.');
+            sound('warp');
+          } else {
+            lastClean = false;
+            streak = 0;
+            heat = has('try/catch') ? max(0, heat - 1) : 0;
+            if (has('try/catch') && lost) trigger('try/catch');
+            hint(
+              (outcome.blocked ? 'blocked.' : 'miss.') +
+                (lost ? '   x' + mult[lost] + ' → x' + mult[heat] : ''),
+            );
+            if (lost) {
+              shake = 6;
+              burst(spot.x, spot.y, 17, dim);
+              sound('cold');
+            } else sound('miss');
+          }
+        }
+        if (score >= target) {
+          cleared = court;
+          setScene('clear');
+          celebrate = boss() ? 3.7 : 2.35;
+          shake = boss() ? 15 : 5;
+          if (boss()) {
+            burst(court === 4 ? 990 : 1250, 425, 168, gold, 166);
+            sound('glass');
+          }
+          sound('clear');
+          sound('crowd');
+        } else if (left <= 0) {
+          setScene('end');
+          sound('cold');
+        } else nextBall();
+      }
+      function tick() {
+        if (scene !== 'play') return;
+        if (!balls.length) {
+          world.t += dt;
+          return;
+        }
+        let old = geometry(world);
+        world.t += dt;
+        let g = geometry(world);
+        for (let b of balls) physics(b, world, old, g, true);
+        if (balls.every((b) => b.done)) {
+          wait += dt;
+          if (wait > 0.22) settle();
+        }
+      }
+      function effects(d) {
+        for (let p of particles) {
+          p.x += p.vx * d;
+          p.y += p.vy * d;
+          p.vy += 790 * d;
+          p.life -= d;
+        }
+        particles = particles.filter((p) => p.life > 0);
+        for (let m of messages) m.life -= d;
+        messages = messages.filter((m) => m.life > 0);
+        for (let k in flash) flash[k] = max(0, flash[k] - d);
+        shake = max(0, shake - d * 27);
+        crowd = max(0, crowd - d);
+        blurbTime -= d;
+        for (let i = 1; i < net.length; i++) {
+          let p = net[i],
+            b = net[i - 1];
+          for (let key of ['x', 'y']) {
+            let v = 'v' + key;
+            p[v] += (-95 * p[key] + (b[key] - p[key]) * 53 - 8 * p[v]) * d;
+            p[key] += p[v] * d;
+          }
+        }
+      }
+      function hoop(g) {
+        let { l, r, y, x } = g;
+        // braced stanchion
+        let bx = r + 32;
+        stroke(bx, y + 7, 1532, F - 81, '#080809', 36);
+        stroke(bx, y + 7, 1532, F - 81, '#3f3f43', 20);
+        stroke(bx + 2, y - 45, 1576, y - 45, '#101012', 27);
+        stroke(bx + 2, y - 49, 1576, y - 49, '#4a4a4c', 5);
+        rect(1522, y - 60, 47, F - y + 60, '#17171a');
+        rect(1525, y - 55, 4, F - y + 50, '#505055');
+        cut(1473, F - 89, 120, 90, '#27272b');
+        rect(1482, F - 80, 5, 69, '#484849');
+        rect(bx - 10, y - 177, 23, 222, black);
+        rect(bx - 8, y - 175, 16, 217, cream);
+        rect(bx + 2, y - 173, 6, 214, '#a7a69f');
+        rect(bx - 12, y - 100, 5, 101, gold);
+        rect(r, y - 6, 25, 12, '#976309');
+        // cords driven by damped springs, displaced locally by the ball
+        function point(i, j) {
+          let u = i / 12,
+            p = net[j],
+            shrink = 1 - 0.44 * sin(j * 0.24),
+            xx = x + (u - 0.5) * (r - l) * shrink + p.x,
+            yy = y + j * 20 + p.y;
+          for (let b of balls)
+            if (b.scored) {
+              let f = max(0, 1 - abs(b.y - yy) / 63);
+              xx += f * ((u - 0.5) * 34 + (b.x - x) * 0.57);
+              yy += f * 14;
+            }
+          return [xx, yy];
+        }
+        for (let j = 0; j < 6; j++) {
+          for (let i = 0; i <= 12; i++)
+            for (let k of [-1, 1])
+              if (i + k >= 0 && i + k <= 12 && (i + j) % 2 === 0)
+                stroke(...point(i, j), ...point(i + k, j + 1), '#dad8ce', 2.6);
+          for (let i of [0, 12]) stroke(...point(i, j), ...point(i, j + 1), cream, 3);
+        }
+        stroke(...point(0, 6), ...point(12, 6), '#b0afa8', 2);
+        tint(x, y, 150, '#e2b71412');
+        rect(l, y - 3, r - l, 6, '#806116');
+        rect(l, y - 6, r - l, 6, gold);
+        for (let a of [l, r]) {
+          disk(a, y, 10, '#141414');
+          disk(a, y, 8, gold);
+          rect(a - 4, y - 5, 8, 3, cream);
+        }
+      }
+      function defender(d) {
+        ctx.save();
+        ctx.translate(round(d.x), round(d.y));
+        ctx.scale(d.size, d.size);
+        let hot = d.load === 1 && d.jump < 0.3 ? red : gold;
+        function box(x, y, w, h, c) {
+          rect(x, y, w, h, '#080809');
+          rect(x + 4, y + 4, w - 8, h - 8, c);
+        }
+        for (let s of [-1, 1]) {
+          ctx.save();
+          ctx.scale(s, 1);
+          box(11, 173, 44, 64, '#3f3f43');
+          box(12, 211, 62, 34, '#d2d1c9');
+          box(49, 74, 54, 45, '#747479');
+          box(72, -27, 34, 116, '#a8a8a8');
+          box(65, -54, 47, 52, '#e6e3d8');
+          for (let i = 0; i < 3; i++) rect(70 + i * 14, -68, 10, 27, cream);
+          rect(73, 26, 31, 12, hot);
+          ctx.restore();
+        }
+        box(-65, 67, 130, 135, '#4b4b51');
+        rect(-54, 80, 108, 98, '#242428');
+        rect(-54, 86, 108, 6, hot);
+        print(d.big ? '04' : '05', 0, 138, 51, cream, 'center', true);
+        box(-64, 0, 128, 76, '#89898b');
+        rect(-54, 13, 108, 45, '#101013');
+        for (let i of [-33, 13]) {
+          rect(i, 26, 21, 11, hot);
+          rect(i < 0 ? i + 13 : i, 37, 8, 5, hot);
+        }
+        rect(-21, 57, 42, 10, '#1c1c20');
+        cut(-74, -118, 148, 31, black);
+        rect(-67, -110, 134, 14, '#38383b');
+        rect(-67, -110, 134 * d.load, 14, hot);
+        ctx.restore();
+      }
+      function gadgets(g) {
+        if (g.wind) {
+          let d = Math.sign(g.wind);
+          for (let i = 0; i < 28; i++) {
+            let x = ((time * abs(g.wind) * 1.56 + i * 349) % 1770) - 100,
+              y = 205 + ((i * 137) % 451);
+            if (d < 0) x = W - x;
+            stroke(x, y, x + d * 43, y, '#f6f2da47');
+            stroke(x + d * 43, y, x + d * 35, y - 6, '#f6f2da47');
+          }
+        }
+        for (let o of g.obs) {
+          let { x, y, type } = o;
+          if (type === 'pad') {
+            tint(x, y, 95, '#e2b71428');
+            disk(x, y, o.r + 5, black);
+            disk(x, y, o.r, gold);
+            disk(x, y, o.r - 8, '#1e1e21');
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(time * 0.65);
+            for (let i = 0; i < 8; i++) {
+              ctx.rotate(PI / 4);
+              rect(-3, -o.r, 6, 9, black);
+            }
+            ctx.restore();
+            print('+1', x, y, 27, gold, 'center', true);
+          } else if (type === 'glass') {
+            rect(x, y, 18, o.h, '#ffffff55');
+            rect(x, y, 4, o.h, cream);
+            for (let k = 10; k < o.h; k += 33) stroke(x, y + k + 9, x + 18, y + k - 5, cream);
+            rect(x - 3, y, 24, 6, cream);
+            rect(x - 3, y + o.h, 24, 6, cream);
+          } else if (type === 'rotor') {
+            disk(x, y, 17, gold);
+            disk(x, y, 12, black);
+            disk(x, y, 5, cream);
+          } else if (type === 'fault') {
+            rect(x, 144, 62, 600, '#ff634c12');
+            rect(x, 143, 62, 4, red);
+            cut(x, y, 62, 72, red);
+            print('!', x + 31, y + 37, 39, black, 'center', true);
+          }
+        }
+        if (g.def && scene !== 'intro' && cleared < court) defender(g.def);
+        for (let i = 0; i < g.portals.length; i++) {
+          let p = g.portals[i];
+          disk(p.x, p.y, 49, black);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(time * 2);
+          for (let j = 0; j < 12; j++) {
+            ctx.rotate(PI / 6);
+            rect(-9, -49, 18, 6, i ? gold : cream);
+          }
+          ctx.restore();
+          print(i ? 'out' : 'in', p.x, p.y, 24, i ? gold : cream, 'center', true);
+        }
+      }
+      function ballDraw(b, ready) {
+        let { x, y } = b,
+          shadow = clamp(1 - (F - y) / 780, 0.16, 1);
+        oval(x, F + 6, 52 * shadow, 8 * shadow, '#000000a8');
+        if (!ready) {
+          for (let i = 0; i < b.trail.length; i++) {
+            let u = (i + 1) / b.trail.length,
+              [a, v] = b.trail[i];
+            ctx.globalAlpha = u * (0.25 + heat * 0.115);
+            disk(a, v, 3 + u * (12 + 3 * heat), heat ? gold : cream);
+            if (heat >= 2) {
+              rect(a + sin(i + time * 9) * 23, v - 24 * sin(i * 28), 6, 6, i % 3 ? gold : cream);
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+        if (heat) {
+          tint(x, y, 68 + heat * 11, heat === 3 ? '#ffcc1777' : '#e2b71436');
+          if (heat === 3)
+            for (let i = 0; i < 7; i++) {
+              let t = (time * 3 + i / 7) % 1;
+              rect(
+                x + sin(i * 13 + t * 4) * 20,
+                y - 15 - 48 * t,
+                11 - t * 9,
+                21 - t * 19,
+                i % 2 ? cream : gold,
+              );
+            }
+        }
+        if (y < 108) {
+          print('▲ ' + round(108 - y), clamp(x, 60, 1540), 132, 20, gold, 'center');
+          if (y < 0) return;
+        }
+        ballArt(x, y, R, b.theta, b.squash);
+      }
+      function aim() {
+        let v = shotVector(),
+          { x, y } = spot,
+          valid = v.d >= 28;
+        disk(drag.x, drag.y, 9, '#ffffff66');
+        stroke(drag.x, drag.y, drag.u, drag.v, '#ffffff65', 3);
+        disk(drag.u, drag.v, 11, cream);
+        if (valid) {
+          let points = preview(v);
+          for (let i = 0; i < points.length; i++) {
+            let [a, b] = points[i];
+            ctx.globalAlpha = 1 - (0.55 * i) / points.length;
+            disk(a, b, 6 - (i / points.length) * 2, i % 3 ? cream : gold);
+          }
+          ctx.globalAlpha = 1;
+          let a = v.angle;
+          stroke(x, y, x - cos(a) * v.p * 148, y + sin(a) * v.p * 148, gold, 4);
+          disk(x - cos(a) * v.p * 148, y + sin(a) * v.p * 148, 8, gold);
+        }
+        let u = clamp(x - 150, 16, 1260),
+          t = y + 43;
+        cut(u, t, 300, 75, '#0b0b0ef5');
+        print(
+          valid ? 'power ' + round(v.p * 100) + '%' : 'release to cancel',
+          u + 17,
+          t + 25,
+          21,
+          cream,
+          'left',
+          true,
+        );
+        if (valid) print(round((v.angle * 180) / PI) + '°', u + 277, t + 25, 22, cream, 'right', true);
+        rect(u + 18, t + 48, 264, 10, '#4a4a4c');
+        rect(u + 18, t + 48, 264 * v.p, 10, gold);
+        if (v.angle > 0 && v.angle < PI / 2) {
+          // Reference power assumes the current hoop position and no gadgets.
+          let g = geometry(world),
+            dx = g.x - x,
+            h = y - g.y,
+            t2 = (2 * (dx * Math.tan(v.angle) - h)) / (g.g + g.wind * Math.tan(v.angle)),
+            ideal = (dx - (g.wind * t2) / 2) / cos(v.angle) / sqrt(t2) / 1450;
+          if (ideal <= 1 && ideal > 0) {
+            let mark = u + 18 + 264 * ideal;
+            rect(mark - 4, t + 41, 8, 23, black);
+            rect(mark - 2, t + 41, 4, 23, gold);
+            poly(gold, [mark - 6, t + 36], [mark + 6, t + 36], [mark, t + 42]);
+          }
+        }
+      }
+      function courtDraw() {
+        let g = geometry(world);
+        ctx.save();
+        if (shake) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+        stands(heat, min(1, crowd));
+        rect(0, 0, W, F, grad(60, '#08080b94', '#08080b33', 640));
+        if (court === 8 && g.storm > 3.85 && scene !== 'clear') {
+          rect(0, 0, W, F, '#080809c2');
+          for (let i = 0; i < 16; i++) rect(rand(0, 1600), rand(90, 740), rand(18, 290), 4, '#ff634c33');
+        }
+        if (court === 6) {
+          tint(435, 241, 160, '#fffce815');
+          disk(435, 241, 58, '#858581');
+          disk(452, 226, 53, '#17171a');
+          for (let [x, y] of stars) rect(x, y - 130, 3, 3, cream);
+        }
+        if (court === 8 && scene !== 'clear') {
+          // slices of failing video wall
+          for (let i = 0; i < 9; i++) {
+            let y = 302 + i * 45,
+              x = round(sin(world.t * 4 + i * 6.5) * 270) + 650;
+            if (i % 3 === 0 || g.storm > 3)
+              ctx.drawImage(arena, x, y, 540, 21, x + (i % 2 ? 37 : -24), y + 6, 540, 21);
+          }
+        }
+        if (heat === 3) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 704, W, 37);
+          ctx.clip();
+          rect(0, 704, 1600, 37, '#e2b71416');
+          for (let x = -((world.t * 130) % 258); x < 1600; x += 258)
+            print('>>> on fire', x, 724, 22, gold, 'left', true);
+          ctx.restore();
+        }
+        print('3pt', ARC - 21, F + 35, 18, dim, 'right', true);
+        print('2pt', ARC + 28, F + 35, 18, dim, 'left', true);
+        rect(ARC - 2, F, 4, 14, cream);
+        gadgets(g);
+        hoop(g);
+        if (!balls.length && scene !== 'clear' && scene !== 'intro') {
+          let { x, y } = spot;
+          ctx.setLineDash([6, 8]);
+          stroke(x, y + 30, x, F, '#ffffff52');
+          ctx.setLineDash([]);
+          oval(x, F, 19, 5, gold);
+          if (drag) aim();
+          else {
+            print((x < ARC ? 3 : 2) + 'pt', x, y + 54, 20, cream, 'center', true);
+            if (court === 1 && shot === 0) {
+              let u = (time * 0.68) % 1;
+              u = 1 - (1 - u) ** 3;
+              let a = x - 42 - 75 * u,
+                b = y + 24 + 98 * u;
+              stroke(x - 34, y + 14, a, b, '#e2b7149e', 3);
+              stroke(a, b, a + 3, b - 15, gold, 4);
+              stroke(a, b, a + 16, b - 1, gold, 4);
+              print('drag to aim', x - 164, y + 12, 21, cream, 'center', true);
+            }
+          }
+          ballDraw({ x, y, theta: time * 0.53 }, true);
+        }
+        for (let b of balls) if (!b.done) ballDraw(b, false);
+        for (let p of particles) {
+          ctx.globalAlpha = min(1, p.life * 4);
+          rect(p.x, p.y, p.r, p.r, p.c);
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+      let buttons = [],
+        hover = '',
+        mouse = { x: -1, y: -1 },
+        editing = false;
+      function zone(id, x, y, w, h, fn) {
+        buttons.push({ id, x, y, w, h, fn });
+        return hover === id;
+      }
+      function button(id, x, y, w, h, label, fn, primary = false, size = 23) {
+        let hot = zone(id, x, y, w, h, fn),
+          c = primary ? black : cream;
+        if (primary) cut(x, y + 6, w, h, '#896603');
+        cut(x, y, w, h, primary ? (hot ? '#f4ce38' : gold) : hot ? '#39393e' : '#252529');
+        print(label, x + w / 2, y + h / 2 + 1, size, c, 'center', true);
+      }
+      function audioBtn(x = 1490, y = 35) {
+        let hot = zone('mute', x, y, 68, 62, mute);
+        cut(x, y, 68, 62, hot ? '#444448' : '#242428');
+        x += 33;
+        y += 31;
+        rect(x - 16, y - 6, 9, 12, cream);
+        poly(cream, [x - 10, y - 6], [x, y - 14], [x, y + 14], [x - 10, y + 6]);
+        if (muted) {
+          stroke(x + 6, y - 6, x + 18, y + 6, gold, 3);
+          stroke(x + 18, y - 6, x + 6, y + 6, gold, 3);
+        } else
+          for (let r of [9, 16]) {
+            ctx.strokeStyle = cream;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(x, y, r, -0.85, 0.85);
+            ctx.stroke();
+          }
+      }
+      function title() {
+        titleArt();
+        audioBtn();
+        logo(102, 292, 10.5);
+        print('a basketball trick-shot roguelike', 108, 445, 30, '#c1bfb8');
+        let hot = zone('start', 106, 528, 286, 78, start);
+        cut(106, 534, 286, 78, '#916b07');
+        cut(106, 528, 286, 78, hot ? '#f6cf31' : gold);
+        print('start run', 137, 569, 30, black, 'left', true);
+        stroke(318, 568, 357, 568, black, 4);
+        stroke(357, 568, 343, 554, black, 4);
+        stroke(357, 568, 343, 582, black, 4);
+        let focused = editing || hover === 'seed';
+        cut(415, 528, 338, 78, focused ? '#303033' : '#222225');
+        zone('seed', 415, 528, 270, 78, () => {
+          field.focus({ preventScroll: true });
+          field.select();
+        });
+        print('seed', 436, 568, 20, '#a2a2a6');
+        print(field.value || 'random', 504, 568, field.value.length > 9 ? 20 : 24, cream, 'left', true);
+        if (editing) {
+          let k = (field.value.length > 9 ? 20 : 24) * 0.602;
+          if (field.selectionEnd !== field.selectionStart)
+            rect(
+              504 + k * field.selectionStart,
+              551,
+              k * (field.selectionEnd - field.selectionStart),
+              34,
+              '#e2b71460',
+            );
+          else if (time % 1 < 0.55) rect(504 + k * field.selectionEnd, 551, 3, 34, gold);
+        }
+        let die = zone('reroll', 685, 528, 68, 78, () => {
+          field.blur();
+          newSeed();
+          sound('warp');
+        });
+        rect(684, 546, 2, 42, '#424246');
+        ctx.save();
+        ctx.translate(719, 567);
+        ctx.rotate(die ? 0.35 : -0.18);
+        cut(-15, -15, 30, 30, die ? gold : cream, 4);
+        for (let [x, y] of [
+          [0, 0],
+          [-8, -8],
+          [-8, 8],
+          [8, -8],
+          [8, 8],
+        ])
+          disk(x, y, 2.5, black);
+        ctx.restore();
+        print('pull back to aim', 109, 824, 22, cream);
+        print('/', 345, 824, 22, gold);
+        print('release to shoot', 383, 824, 22, cream);
+      }
+      function hud() {
+        rect(0, 0, W, 108, '#0b0b0ef5');
+        const name = courts[court - 1][0];
+        print('court ' + fmt(court) + ' / 08' + (boss() ? '   boss' : ''), 44, 32, 20, boss() ? red : dim);
+        print(name, 43, 72, name.length > 15 ? 26 : 30, cream, 'left', true);
+        print('score', 426, 32, 20, dim);
+        let shown = String(score);
+        print(shown, 424, 73, 40, score >= target ? gold : cream, 'left', true);
+        print('/ ' + target, 436 + shown.length * 24, 75, 26, dim);
+        print('balls  ' + fmt(left), 680, 32, 20, dim);
+        for (let i = 0; i < left; i++) {
+          let cols = left > 9 ? Math.ceil(left / 2) : 9,
+            x = 688 + (i % cols) * 25,
+            y = left > 9 ? 60 + floor(i / cols) * 23 : 72;
+          disk(x, y, 9, cream);
+          stroke(x - 5, y - 8, x + 5, y + 8, black, 1.7);
+          stroke(x - 8, y + 4, x + 8, y - 4, black, 1.5);
+        }
+        print(heat === 3 ? 'on fire' : 'heat', 969, 32, 20, heat ? gold : dim);
+        for (let i = 0; i < 4; i++) rect(969 + i * 31, 61, 25, 22, i <= heat ? gold : '#333337');
+        print('x' + mult[heat], 1110, 73, 32, heat ? gold : cream, 'left', true);
+        button('restart', 1326, 23, 68, 62, '↻', start, false, 35);
+        audioBtn(1408, 23);
+        let hot = zone('pause', 1490, 23, 68, 62, pause);
+        cut(1490, 23, 68, 62, hot ? '#414146' : '#242428');
+        rect(1513, 42, 7, 23, cream);
+        rect(1528, 42, 7, 23, cream);
+        let g = geometry(world);
+        if (g.wind || court === 6) {
+          cut(42, 133, 268, 50, '#0e0e10ed');
+          let wind = g.wind > 0 ? '→' : '←';
+          print(
+            g.wind
+              ? 'wind ' +
+                  wind +
+                  ' ' +
+                  round(abs(g.wind)) +
+                  (court === 8 ? '  ' + ((5 - g.storm) / (has('breakpoint') ? 0.7 : 1)).toFixed(1) + 's' : '')
+              : 'gravity  61%',
+            176,
+            159,
+            21,
+            gold,
+            'center',
+            true,
+          );
+        }
+        if (blurbTime > 0 && !drag && !balls.length && !messages.length) {
+          let width = blurb.length * 12.7 + 54;
+          let cx = court === 6 ? 1094 : court === 4 || court === 7 ? 565 : 800;
+          cut(cx - width / 2, 134, width, 49, '#0b0b0df6');
+          print(blurb, cx, 160, 21, cream, 'center', true);
+        }
+        if (drag) button('cancel', 1340, 133, 210, 56, 'cancel', () => (drag = null));
+        if (canSplit()) button('split', 1190, 640, 308, 66, 'fork()   [f]', split, true);
+        for (let [i, m] of messages.entries()) {
+          let y = 164 + i * 106,
+            w = max(468, m.parts.join(' ').length * 12.9 + 192);
+          ctx.globalAlpha = min(1, m.life * 3);
+          cut(800 - w / 2, y - 35, w, 100, '#09090bf7');
+          print(m.label + '  +' + m.points, 800, y, 35, gold, 'center', true);
+          print(
+            '(' + m.parts.join(' ') + ') x' + mult[m.level] + ' = ' + m.points,
+            800,
+            y + 42,
+            20,
+            cream,
+            'center',
+          );
+          ctx.globalAlpha = 1;
+        }
+        rect(0, 819, W, 81, '#0e0e10f5');
+        if (owned.length === 0)
+          print(
+            drag ? 'drag back to the start to cancel' : 'drag to aim   /   release to shoot',
+            42,
+            860,
+            21,
+            '#c3c1bc',
+          );
+        else {
+          print('commits', 35, 860, 19, dim);
+          let x = 146;
+          for (let k of owned) {
+            let w = k.length * 11.45 + 22,
+              active = flash[k] > 0,
+              spent = (k === 'fork()' && used.fork) || (k === 'git revert' && used.undo);
+            let hot = zone(k, x, 832, w, 55, pause);
+            cut(x, 832, w, 55, active ? gold : hot ? '#444448' : '#242428');
+            print(k, x + w / 2, 861, 19, active ? black : spent ? '#89898b' : cream, 'center', true);
+            x += w + 9;
+          }
+        }
+        if (!owned.length) print('seed ' + seed, 1557, 860, 19, dim, 'right');
+      }
+      function shade(op = 0.86) {
+        rect(0, 0, W, H, 'rgba(9,9,12,' + op + ')');
+      }
+      function modal() {
+        if (scene === 'clear' && boss()) {
+          const p = min(1, elapsed / 0.85);
+          for (let j = 0; j < 12; j++) {
+            let y = 114 + j * 51;
+            rect(0, y, W * (1 - p) * (j % 2 ? 0.75 : 1), 6, j % 2 ? cream : gold);
+          }
+          for (let i = 0; i < 18; i++) {
+            let x = 1002 + sin(i * 3) * p * 805,
+              y = 407 + cos(i * 10) * p * 822 + 310 * p * p;
+            rect(x, y, (1 - p) * 72, (1 - p) * 54, i % 3 ? gold : cream);
+          }
+        }
+        if (scene === 'intro') {
+          shade(0.77);
+          let x = 115;
+          if (court === 4) {
+            ctx.save();
+            ctx.translate(-326, -298);
+            ctx.scale(1.5, 1.5);
+            defender({ x: 1040, y: 418, size: 1.35, big: true, load: min(1, elapsed * 0.45), jump: 0 });
+            ctx.restore();
+          } else {
+            for (let i = 0; i < 26; i++) rect(rand(0, 1500), rand(90, 830), rand(10, 370), 4, '#ff634c35');
+            print('503', 1210, 427, 210, red, 'center', true);
+          }
+          print('> boss  /  court ' + fmt(court), x, 268, 29, red, 'left', true);
+          print(courts[court - 1][0], x - 4, 366, 72, cream, 'left', true);
+          print(courts[court - 1][3], x, 462, 24, cream);
+          print(target + ' points  /  ' + left + ' balls', x, 527, 23, gold);
+          button('go', x, 606, 300, 74, 'tip off  →', beginBoss, true);
+          audioBtn();
+        } else if (scene === 'clear') {
+          shade(0.53);
+          print(
+            court === 4
+              ? 'blocker.exe has stopped'
+              : court === 8
+                ? 'production restored'
+                : 'court ' + fmt(court) + ' clear',
+            800,
+            393,
+            67,
+            cream,
+            'center',
+            true,
+          );
+          print(
+            score + ' / ' + target + ' pts     +     ' + left + ' left',
+            800,
+            483,
+            28,
+            gold,
+            'center',
+            true,
+          );
+          if (elapsed > 0.55)
+            button('next', 650, 580, 300, 64, court === 8 ? 'ship it  →' : 'commits  →', finishClear, true);
+        } else if (scene === 'pick') {
+          shade(0.94);
+          print(
+            'court ' + fmt(court) + ' clear   /   next up   ' + courts[min(7, court)][0],
+            800,
+            138,
+            24,
+            gold,
+            'center',
+          );
+          print('pick a commit', 800, 223, 58, cream, 'center', true);
+          for (let i = 0; i < 3; i++) {
+            let k = offers[i],
+              [desc, type] = library[k],
+              x = 103 + 474 * i,
+              y = 325,
+              w = 446;
+            let hot = zone('opt' + i, x, y, w, 384, () => choose(i));
+            y += 34 * Math.pow(max(0, 1 - elapsed / (0.26 + i * 0.055)), 3);
+            if (hot) y -= 8;
+            cut(x, y, w, 384, hot ? '#303034' : '#202023');
+            print('0' + (i + 1) + '   /   ' + type, x + 31, y + 48, 20, type === 'trade-off' ? red : dim);
+            print(k, x + 30, y + 118, min(34, 599 / k.length), cream, 'left', true);
+            wrap(desc, x + 31, y + 189, 27, 22);
+            print(hot ? '> commit  ↵' : '> commit', x + 30, y + 332, 23, gold, 'left', true);
+          }
+          print('applies for the rest of this run', 800, 796, 22, dim, 'center');
+          audioBtn();
+        } else if (scene === 'pause') {
+          shade(0.96);
+          logo(89, 100, 6, false);
+          print('paused', 92, 264, 58, cream, 'left', true);
+          print('seed ' + seed, 94, 336, 23, dim);
+          button('resume', 95, 424, 328, 71, 'resume    [p]', pause, true);
+          button('again', 95, 525, 328, 71, 'restart   [r]', start);
+          button('home', 95, 622, 328, 71, 'title screen', () => setScene('title'));
+          audioBtn();
+          print('> ' + courts[court - 1][0], 603, 188, 30, gold, 'left', true);
+          print(courts[court - 1][3], 605, 244, 21, cream);
+          print('commits  /  ' + fmt(owned.length), 605, 329, 21, dim);
+          if (!owned.length) print('nothing staged yet.', 605, 390, 23, cream);
+          owned.forEach((k, i) => {
+            let y = 397 + i * 62;
+            print(k, 605, y, 21, gold, 'left', true);
+            wrap(library[k][0], 843, y - 6, 56, 18);
+          });
+          print(
+            'drag back to shoot   /   esc cancels aim   /   m toggles sound',
+            800,
+            827,
+            21,
+            dim,
+            'center',
+          );
+        } else if (scene === 'end') {
+          shade(0.89);
+          let won = cleared === 8;
+          print(won ? '> build passed' : '> out of balls', 800, 156, 26, gold, 'center', true);
+          print(won ? 'shipped it.' : 'run ended.', 800, 261, 78, cream, 'center', true);
+          print(
+            won
+              ? 'eight courts. prod is someone else’s problem.'
+              : 'court ' +
+                  fmt(court) +
+                  '  /  ' +
+                  courts[court - 1][0] +
+                  '   ·   ' +
+                  score +
+                  ' of ' +
+                  target +
+                  ' pts',
+            800,
+            353,
+            25,
+            dim,
+            'center',
+          );
+          [total, cleared + ' / 8', makes, record].forEach((v, i) => {
+            print(v, 365 + i * 288, 485, 49, cream, 'center', true);
+            print(['points', 'cleared', 'baskets', 'best streak'][i], 365 + i * 288, 547, 22, dim, 'center');
+          });
+          print('seed  ' + seed, 800, 640, 25, gold, 'center');
+          button('again', 473, 710, 317, 76, 'retry seed  [r]', start, true);
+          button('title', 814, 710, 310, 76, 'title screen', () => setScene('title'));
+          audioBtn();
+        }
+      }
+      function wrap(s, x, y, n, size) {
+        let line = '';
+        for (let word of s.split(' ')) {
+          if (line.length + word.length > n) {
+            print(line, x, y, size, cream);
+            y += size * 1.36;
+            line = '';
+          }
+          line += word + ' ';
+        }
+        print(line, x, y, size, cream);
+      }
+      function beginBoss() {
+        setScene('play');
+        blurbTime = 3.4;
+      }
+      function finishClear() {
+        if (court === 8) setScene('end');
+        else picker();
+      }
+      function pause() {
+        if (scene === 'pause') {
+          setScene(beforePause);
+          return;
+        }
+        if (!['play', 'intro', 'pick'].includes(scene)) return;
+        beforePause = scene;
+        setScene('pause');
+      }
+      function inspector() {
+        if (world && scene !== 'title') {
+          let g = geometry(world);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = red;
+          for (let o of [
+            ...g.obs,
+            ...g.portals.map((p) => ({ ...p, r: 49 })),
+            ...balls.map((b) => ({ ...b, r: R })),
+          ]) {
+            if (o.r) {
+              ctx.beginPath();
+              ctx.arc(o.x, o.y, o.r, 0, TAU);
+              ctx.stroke();
+            } else ctx.strokeRect(o.x, o.y, o.b, o.h);
+          }
+          stroke(0, F, W, F, red);
+          stroke(g.l + R + 8, g.y, g.r - R - 8, g.y, red);
+        }
+        rect(15, 190, 408, 151, '#000000e6');
+        print('debug   ' + round(fps) + ' fps   ' + (seed || field.value), 31, 216, 19, gold);
+        print(
+          'v  ' + (balls.length ? balls.map((b) => [round(b.vx), round(b.vy)].join(',')).join(' | ') : '0,0'),
+          31,
+          251,
+          19,
+        );
+        print('1–8 court   h heat   c commits', 31, 289, 19);
+        print('t ' + (world?.t || 0).toFixed(2) + '   shots ' + attempts, 31, 319, 19, dim);
+      }
+      function pos(e) {
+        let b = canvas.getBoundingClientRect();
+        return { x: ((e.clientX - b.left) * W) / b.width, y: ((e.clientY - b.top) * H) / b.height };
+      }
+      function at(p) {
+        return buttons.find((o) => p.x >= o.x && p.y >= o.y && p.x <= o.x + o.w && p.y <= o.y + o.h);
+      }
+      field.onfocus = () => (editing = true);
+      field.onblur = () => (editing = false);
+      field.oninput = () => (field.value = field.value.replace(/[^a-z0-9_-]/gi, ''));
+      canvas.oncontextmenu = (e) => {
+        e.preventDefault();
+        drag = null;
+      };
+      canvas.onpointerdown = (e) => {
+        e.preventDefault();
+        unlock();
+        if (e.button !== 0) {
+          drag = null;
+          return;
+        }
+        let p = pos(e),
+          hit = at(p);
+        if (hit?.id !== 'seed') {
+          field.blur();
+          canvas.focus({ preventScroll: true });
+        }
+        if (hit) {
+          hit.fn();
+          return;
+        }
+        if (scene === 'play' && !balls.length && !drag) {
+          canvas.setPointerCapture(e.pointerId);
+          drag = { ...p, u: p.x, v: p.y, id: e.pointerId };
+        }
+      };
+      canvas.onpointermove = (e) => {
+        mouse = pos(e);
+        if (drag?.id === e.pointerId) {
+          drag.u = mouse.x;
+          drag.v = mouse.y;
+        }
+      };
+      canvas.onpointerleave = () => (mouse = { x: -1, y: -1 });
+      canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+        if (drag?.id === e.pointerId) drag = null;
+      };
+      canvas.onpointerup = (e) => {
+        if (drag?.id !== e.pointerId) return;
+        if (at(pos(e))?.id !== 'cancel') launch(shotVector());
+        drag = null;
+      };
+      addEventListener('keydown', (e) => {
+        let k = e.key.toLowerCase();
+        if (e.repeat) return;
+        unlock();
+        if (editing) {
+          if (k === 'enter') start();
+          else if (k === 'escape') field.blur();
+          return;
+        }
+        if (k === '\x60') {
+          debug = !debug;
+          return;
+        }
+        if (debug && '12345678hc'.includes(k) && k.length === 1) {
+          if (scene === 'title') start();
+          if (k === 'h') heat = 3;
+          else if (k === 'c') picker();
+          else {
+            cleared = +k - 1;
+            enter(+k);
+          }
+          return;
+        }
+        if (k === 'm') mute();
+        else if (k === 'r') start();
+        else if (k === 'p' || k === 'escape') {
+          if (drag) drag = null;
+          else pause();
+        } else if (k === 'f' && scene === 'play') split();
+        else if (scene === 'pick' && /^[123]$/.test(k)) choose(+k - 1);
+        else if (k === 'enter' || k === ' ') {
+          e.preventDefault();
+          if (scene === 'title' || scene === 'end') start();
+          else if (scene === 'intro') beginBoss();
+          else if (scene === 'clear') finishClear();
+          else if (scene === 'pause') pause();
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && scene === 'play') pause();
+      });
+      let last = 0,
+        acc = 0,
+        fps = 60;
+      function frame(now) {
+        let delta = min(0.05, (now - last) / 1000 || 0.016);
+        last = now;
+        fps = mix(fps, 1 / delta, 0.065);
+        time += delta;
+        elapsed += delta;
+        fade = max(0, fade - delta);
+        buttons = [];
+        music();
+        if (scene === 'play') {
+          stop -= delta;
+          slow -= delta;
+          if (stop <= 0) acc += delta * (slow > 0 ? 0.32 : 1);
+          while (acc >= dt) {
+            tick();
+            acc -= dt;
+          }
+        } else if (scene === 'clear') {
+          if (elapsed > celebrate) finishClear();
+          else if (Math.random() < delta * 4) burst(rand(90, 1510), rand(165, 635), 29, gold);
+        }
+        if (scene !== 'pause' && scene !== 'intro') effects(delta);
+        if (scene === 'title') title();
+        else {
+          courtDraw();
+          if (scene === 'play') hud();
+          else modal();
+        }
+        if (fade > 0) rect(0, 0, W, H, 'rgba(10,10,12,' + fade * 2.8 + ')');
+        if (debug) inspector();
+        hover = at(mouse)?.id || '';
+        canvas.style.cursor =
+          hover === 'seed'
+            ? 'text'
+            : hover
+              ? 'pointer'
+              : drag
+                ? 'grabbing'
+                : scene === 'play'
+                  ? 'crosshair'
+                  : 'default';
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

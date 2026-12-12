@@ -1,5 +1,5 @@
 import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
-import { mean, total } from './scores';
+import { total } from './scores';
 import { usageCost, usageErrors } from './usage';
 import { url } from './url';
 
@@ -8,12 +8,6 @@ export type Run = CollectionEntry<'runs'>;
 export type Model = CollectionEntry<'models'>;
 export type Harness = CollectionEntry<'harnesses'>;
 export type Artifact = Run['data']['artifacts'][number];
-
-export interface Cover {
-  src: string;
-  /** what clicking through gets you, shown as the badge on the thumbnail */
-  kind: 'play' | 'watch' | 'view';
-}
 
 export interface RunView {
   entry: Run;
@@ -32,10 +26,9 @@ export interface RunView {
   nudgeCount: number;
   /** $ at list prices: computed from stats.usage, else the legacy stats.costUsd, else null */
   cost: number | null;
-  /** jordi's verdict line, else his per-criterion scores, else null if unscored */
-  summary: string | null;
   href: string;
-  cover: Cover | null;
+  cover: string | null;
+  visuals: Artifact[];
 }
 
 export interface ChallengeView {
@@ -47,16 +40,6 @@ export interface ChallengeView {
 
 export type ScoredRun = RunView & { total: number; place: number };
 export const isScored = (r: RunView): r is ScoredRun => r.total != null;
-
-export interface PairView {
-  pair: string;
-  model: Model;
-  harness: Harness;
-  runs: ScoredRun[];
-  /** mean of this pair's run totals across the challenges it ran */
-  total: number;
-  best: ScoredRun;
-}
 
 let cache: Promise<ChallengeView[]> | null = null;
 
@@ -70,31 +53,12 @@ export async function loadRuns(): Promise<RunView[]> {
   return (await loadChallenges()).flatMap((c) => c.runs);
 }
 
-/** Overall ranking: one row per model × harness pair. */
-export async function loadPairs(): Promise<PairView[]> {
-  const byPair = new Map<string, ScoredRun[]>();
-  for (const r of (await loadRuns()).filter(isScored)) byPair.set(r.pair, [...(byPair.get(r.pair) ?? []), r]);
-  return [...byPair.entries()]
-    .map(([pair, runs]) => {
-      const best = [...runs].sort((a, b) => b.total - a.total)[0];
-      return { pair, model: best.model, harness: best.harness, runs, best, total: mean(runs.map((r) => r.total))! };
-    })
-    .sort((a, b) => b.total - a.total || a.pair.localeCompare(b.pair));
-}
-
-export function coverOf(r: Run): Cover | null {
-  const d = r.data;
-  const kindFromArtifacts: Cover['kind'] = d.artifacts.some((a) => a.type === 'game')
-    ? 'play'
-    : d.artifacts.some((a) => a.type === 'video' || a.type === 'youtube')
-      ? 'watch'
-      : 'view';
-  if (d.cover) return { src: url(d.cover), kind: kindFromArtifacts };
-  for (const a of d.artifacts) {
-    if (a.type === 'game' && a.poster) return { src: url(a.poster), kind: 'play' };
-    if (a.type === 'video' && a.poster) return { src: url(a.poster), kind: 'watch' };
-    if (a.type === 'youtube') return { src: `https://i.ytimg.com/vi/${a.id}/hqdefault.jpg`, kind: 'watch' };
-    if (a.type === 'image') return { src: url(a.src), kind: 'view' };
+function coverOf({ data }: Run): string | null {
+  if (data.cover) return url(data.cover);
+  for (const a of data.artifacts) {
+    if ((a.type === 'game' || a.type === 'video') && a.poster) return url(a.poster);
+    if (a.type === 'youtube') return `https://i.ytimg.com/vi/${a.id}/hqdefault.jpg`;
+    if (a.type === 'image') return url(a.src);
   }
   return null;
 }
@@ -151,11 +115,9 @@ async function build(): Promise<ChallengeView[]> {
         prompt: (r.data.prompt ?? c.data.prompt).trim(),
         nudgeCount: st.interventions ?? r.data.nudges.length,
         cost: st.usage ? usageCost(st.usage) : (st.costUsd ?? null),
-        summary:
-          r.data.verdict ??
-          (scores ? c.data.rubric.map((k) => `${k.label} ${scores[k.key]}`).join(' · ') : null),
         href: url(`/runs/${c.id}/${pair}/`),
         cover: coverOf(r),
+        visuals: r.data.artifacts.filter((a) => ['game', 'video', 'youtube', 'image'].includes(a.type)),
       });
     }
 

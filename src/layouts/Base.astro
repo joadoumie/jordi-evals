@@ -50,7 +50,7 @@ const here = (k: Props['current']) => (current === k ? 'page' : undefined);
           <a class="back" href={back.href}>← {back.label}</a>
         ) : (
           <nav class="nav">
-            <a href={url('/')} aria-current={here('scores')}>scores</a>
+            <a href={url('/')} aria-current={here('scores')}>rankings</a>
             <a href={url('/gallery/')} aria-current={here('gallery')}>gallery</a>
             <a href={url('/about/')} aria-current={here('method')}>method</a>
           </nav>
@@ -98,11 +98,12 @@ const here = (k: Props['current']) => (current === k ? 'page' : undefined);
           const frame = document.createElement('iframe');
           frame.src = play.dataset.frame!;
           frame.title = play.dataset.title ?? 'embedded run';
-          if (play.dataset.sandbox !== undefined) frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
+          if (play.dataset.sandbox !== undefined) frame.setAttribute('sandbox', 'allow-scripts');
           frame.setAttribute('allow', 'autoplay; fullscreen; gamepad; encrypted-media; picture-in-picture');
           box.querySelectorAll('img, .play').forEach((n) => n.remove());
           box.appendChild(frame);
-          frame.focus();
+          // In the viewer, keep Escape available until the user enters the game.
+          if (!box.closest('dialog')) frame.focus();
           return;
         }
 

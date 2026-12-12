@@ -1,62 +1,21 @@
 ---
 import Base from '../layouts/Base.astro';
-import Scoreboard, { type Tab } from '../components/Scoreboard';
-import type { RankRow } from '../components/Rank';
-import { loadChallenges, loadPairs, isScored, type RunView } from '../lib/data';
-import { fmt } from '../lib/scores';
+import TaskBoard from '../components/TaskBoard.astro';
+import { loadChallenges } from '../lib/data';
 
-const challenges = (await loadChallenges()).filter((c) => c.runs.length);
-const pairs = await loadPairs();
-const scoredTests = challenges.filter((c) => c.runs.some(isScored)).length;
-
-const PENDING = "not scored yet. the prompt, the setup, and what it made are all on the run page.";
-
-const runRow = (r: RunView): RankRow => ({
-  key: `${r.challenge.id}/${r.pair}`,
-  href: r.href,
-  model: r.model.data.name,
-  harness: r.harness.data.name,
-  value: r.total,
-  cover: r.cover,
-  feature: { href: r.href, summary: r.summary ?? PENDING, prompt: r.prompt },
-});
-
-// overall: one row per scored pair, then any run still waiting on a score
-const scoredPairs = new Set(pairs.map((p) => p.pair));
-const overall: RankRow[] = [
-  ...pairs.map((p): RankRow => ({
-    key: p.pair,
-    href: p.best.href,
-    model: p.model.data.name,
-    harness: p.harness.data.name,
-    value: p.total,
-    note: p.runs.length < scoredTests ? `${p.runs.length} of ${scoredTests}` : undefined,
-    cover: p.best.cover,
-    feature: {
-      href: p.best.href,
-      summary:
-        p.runs.length > 1
-          ? `average of ${p.runs.length} tests. best: ${p.best.challenge.data.short ?? p.best.challenge.data.title}, ${fmt(p.best.total)}.`
-          : (p.best.summary ?? PENDING),
-      prompt: p.best.prompt,
-    },
-  })),
-  ...challenges
-    .flatMap((c) => c.runs)
-    .filter((r) => !isScored(r) && !scoredPairs.has(r.pair))
-    .map(runRow),
-];
-
-const tabs: Tab[] = [
-  { id: 'overall', label: 'overall', rows: overall },
-  ...challenges.map((c) => ({ id: c.entry.id, label: c.label, rows: c.runs.map(runRow) })),
-];
+const tasks = await loadChallenges();
+const first = tasks.find((task) => task.runs.length) ?? tasks[0];
 ---
-<Base current="scores">
-  <Scoreboard
-    client:load
-    premise="same prompt, different models, different harnesses."
-    premiseMuted="i run every one and score what comes out, out of 10."
-    tabs={tabs}
-  />
+<Base current="scores" title={first && `${first.label} rankings`}>
+  {first ? <TaskBoard view={first} /> : <p class="ch-head meta">no tasks yet.</p>}
 </Base>
+
+<script>
+  // Keep links from the old tab picker working without building a URL from user input.
+  const test = new URLSearchParams(location.search).get('test');
+  if (test) {
+    const task = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-task]'))
+      .find((link) => link.dataset.task === test);
+    if (task) location.replace(task.href + location.hash);
+  }
+</script>

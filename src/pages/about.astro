@@ -10,11 +10,11 @@ import Base from '../layouts/Base.astro';
   <section class="split">
     <div class="prose">
       <h2>a run</h2>
-      <p>a <strong>test</strong> is one task with one prompt. a <strong>run</strong> is one model inside one harness attempting it. claude code, codex cli, and cursor are harnesses. the model is whatever's driving.</p>
+      <p>a <strong>task</strong> has one prompt and a scoring rubric. a <strong>run</strong> is one model inside one harness attempting it. claude code, codex cli, and cursor are harnesses. the model is whatever's driving.</p>
       <ul>
-        <li>every run gets the exact prompt shown on the test page, pasted verbatim.</li>
-        <li>fresh environment each time: empty folder or clean blender file, no leftover context or memory files.</li>
-        <li>default harness settings unless the test says otherwise. if i change one, it's in the run notes.</li>
+        <li>the run page shows the exact prompt, including any changes to the task prompt.</li>
+        <li>each run lists its starting point, from an empty folder to an existing project.</li>
+        <li>default harness settings unless the task says otherwise. if i change one, it's in the run notes.</li>
         <li>the timer starts when i hit enter and stops when the agent says it's done (or when i give up).</li>
       </ul>
 
@@ -23,13 +23,13 @@ import Base from '../layouts/Base.astro';
       <p>permission prompts don't count. clicking "yes, run that command" isn't steering.</p>
 
       <h2>scores</h2>
-      <p>each test has 3-5 rubric criteria, scored 0-10. a run's score is the plain mean of those. the overall board averages each model × harness pair across the tests it has run, and says "2 of 3" when it hasn't run them all.</p>
+      <p>i score each criterion from 0 to 10. the average is the run’s score. each task has its own ranking. runs awaiting a score come last, newest first, and you can still open the output.</p>
       <ul>
         <li><strong>0</strong>: nothing usable came out</li>
         <li><strong>5</strong>: does the job, and i'd have to fix a few things</li>
         <li><strong>10</strong>: i'd ship it as is</li>
       </ul>
-      <p>cost and tokens come from the harness's own usage readout when it has one. no readout means a dash, not a guess.</p>
+      <p>cost is the api price of the tokens the harness logged. the run page lists rates and any gaps. a dash means the number is missing.</p>
 
       <h2>caveats</h2>
       <p>one run per pair is a sample size of one. models are nondeterministic, harnesses update weekly, and i have taste. treat every number here as "this happened once, on this date", not a ranking of anything bigger.</p>

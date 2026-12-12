@@ -1,0 +1,98 @@
+---
+import type { RunView } from '../lib/data';
+import Media from './Media.astro';
+
+interface Props { run: RunView }
+const { run } = Astro.props;
+const name = `${run.model.data.name} × ${run.harness.data.name}`;
+const { visuals } = run;
+const first = visuals[0];
+const action = first?.type === 'game' ? 'play' : first?.type === 'video' || first?.type === 'youtube' ? 'watch' : 'view';
+---
+<div class="output">
+  <a class="media" href={run.href} aria-haspopup={first ? 'dialog' : undefined} aria-label={`${action} ${run.challenge.data.short ?? run.challenge.data.title} by ${name}`}>
+    {run.cover ? <img src={run.cover} alt="" loading="lazy" /> : <span class="empty">no preview</span>}
+    <span class={`badge ${action}`}>{action}</span>
+  </a>
+  {first && (
+    <dialog aria-label={name}>
+      <div class="viewer-head">
+        <a href={run.href}>{name} <span>run details →</span></a>
+        <form method="dialog"><button aria-label="close output" autofocus>×</button></form>
+      </div>
+      <div class="stage"></div>
+      {visuals.length > 1 && (
+        <div class="seg" role="group" aria-label="choose output">
+          {visuals.map((a, i) => <button type="button">{a.type} {i + 1}</button>)}
+        </div>
+      )}
+      {visuals.map((a) => (
+        <template>
+          <Media a={a} title={name} />
+          {'caption' in a && a.caption && <p class="meta">{a.caption}</p>}
+        </template>
+      ))}
+    </dialog>
+  )}
+</div>
+
+<script>
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>('.output dialog')) {
+    const trigger = dialog.parentElement!.querySelector<HTMLAnchorElement>('a.media')!;
+    const stage = dialog.querySelector<HTMLElement>('.stage')!;
+    const outputs = dialog.querySelectorAll('template');
+    const buttons = dialog.querySelectorAll<HTMLButtonElement>('.seg button');
+
+    function show(index: number) {
+      stage.replaceChildren(outputs[index].content.cloneNode(true));
+      buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+      stage.querySelector<HTMLButtonElement>('[data-frame]')?.click();
+      // Native controls stay available when the browser requires another tap.
+      stage.querySelector('video')?.play().catch(() => {});
+    }
+
+    trigger.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      dialog.showModal();
+      show(0);
+    });
+    buttons.forEach((button, i) => button.addEventListener('click', () => show(i)));
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    });
+    dialog.addEventListener('close', () => stage.replaceChildren());
+  }
+</script>
+
+<style>
+  dialog {
+    margin: auto;
+    border: 0;
+    color: var(--text);
+    background: var(--bg);
+    border-radius: var(--r-ctl);
+    width: min(1240px, 96vw, max(520px, (100dvh - 190px) * 16 / 9));
+    max-width: 96vw;
+    max-height: 96dvh;
+  }
+  dialog::backdrop { background: rgb(0 0 0 / 85%); }
+  .viewer-head { display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s3); font: var(--t-ui); line-height: 1.5; }
+  .viewer-head span { color: var(--text-2); display: inline-block; margin-left: var(--s2); }
+  .viewer-head a:hover span { color: var(--text); }
+  .viewer-head button { width: 44px; height: 44px; font-size: 24px; }
+  .stage :global(.media) { box-shadow: none; }
+  .stage :global(.meta) { padding: var(--s3); }
+  dialog .seg { margin: 0 var(--s3) var(--s3); max-width: calc(100% - 32px); }
+  @media (orientation: landscape) and (max-height: 540px) {
+    dialog { width: min(96vw, (96dvh - 48px) * 16 / 9); }
+    .viewer-head { padding-block: 0; }
+    .stage :global(.meta) { display: none; }
+    dialog:has(.seg) { width: min(96vw, (96dvh - 104px) * 16 / 9); }
+    dialog .seg { margin-bottom: 0; }
+  }
+  :global(body:has(dialog[open])) { overflow: hidden; }
+</style>

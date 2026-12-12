@@ -9,7 +9,7 @@ const { a, title } = Astro.props;
 {a.type === 'game' && (
   <div class="media" style={a.aspect !== '16 / 9' ? `aspect-ratio: ${a.aspect}` : undefined}>
     {a.poster ? <img src={url(a.poster)} alt="" /> : <span class="empty">playable build</span>}
-    <button class="play" type="button" data-frame={url(a.src)} data-sandbox data-title={title}>play</button>
+    <button class="play" type="button" data-frame={url(a.src)} data-sandbox data-title={title}><span class="badge">play</span></button>
   </div>
 )}
 
@@ -24,7 +24,7 @@ const { a, title } = Astro.props;
 {a.type === 'youtube' && (
   <div class="media">
     <img src={`https://i.ytimg.com/vi/${a.id}/hqdefault.jpg`} alt="" />
-    <button class="play" type="button" data-frame={`https://www.youtube-nocookie.com/embed/${a.id}?autoplay=1`} data-title={title}>watch</button>
+    <button class="play" type="button" data-frame={`https://www.youtube-nocookie.com/embed/${a.id}?autoplay=1`} data-title={title}><span class="badge">watch</span></button>
   </div>
 )}
 

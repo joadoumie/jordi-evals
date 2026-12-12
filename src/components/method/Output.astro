@@ -1,0 +1,25 @@
+---
+interface Props { number: number }
+const { number } = Astro.props;
+// Stack cross sections in an isometric projection. Each output has its own silhouette.
+const layers = Array.from({ length: 12 }, (_, i) => {
+  const sides = [4, 32, 6][number - 1];
+  const radius = [44, 42 - 17 * Math.sin(i * Math.PI / 11), 48 - 2 * i][number - 1];
+  return Array.from({ length: sides }, (_, j) => {
+    const angle = j * 2 * Math.PI / sides + i * 0.13;
+    const x = 75 + radius * Math.cos(angle);
+    const y = 80 - i * 5 + radius * .46 * Math.sin(angle);
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  }).join(' ');
+});
+const start = 4.05 + (number-1) * .2;
+---
+<svg viewBox="0 0 150 122" aria-hidden="true" fill="none" stroke-linejoin="round">
+  <path d="M6 81l69 33 69-33v-6H6z" fill="#39393c" stroke="#91918e"/>
+  <path d="M6 75l69-33 69 33-69 33z" fill="#29292c" stroke="#c3c2bc"/>
+  <path d="M75 108v6" stroke="#aaa9a2"/>
+  {layers.map((points,i) => (
+    <polygon points={points} fill={i===11 ? '#cfcec6' : '#343438'} stroke="#e0dfd7" stroke-width="1.35"
+      data-motion={`lift ${start + i*.09} ${start + i*.09 + .55}`} />
+  ))}
+</svg>

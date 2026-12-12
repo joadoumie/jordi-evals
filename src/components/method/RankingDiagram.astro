@@ -1,0 +1,45 @@
+---
+import Figure from './Figure.astro';
+import { fmt, MAX } from '../../lib/scores';
+import { examples } from './example';
+
+const ranked = [...examples].sort((a, b) => b.score - a.score);
+---
+<Figure number="03" title="ranking within the task" seconds={4.5} source="example scores">
+  <ol>
+    {ranked.map(({pair, output, score}, i) => (
+      <li>
+        <span class="rank meta" data-motion={`fade ${3.2+i*.2} ${4+i*.2}`}>#{i+1}</span>
+        <div class="row">
+          <div class="name">
+            <span>{pair}</span>
+            <span class="meta">output {output}</span>
+          </div>
+          <strong data-motion={`fade ${output*.55} ${output*.55+1}`}>{fmt(score)}</strong>
+          <div class="track" aria-hidden="true">
+            <div class="bar" style={{width: score / MAX * 100 + '%'}} data-motion={`reveal ${(output-1)*.55} ${(output-1)*.55+1.9}`}></div>
+          </div>
+        </div>
+      </li>
+    ))}
+  </ol>
+</Figure>
+
+<style>
+  ol { list-style: none; margin-block: var(--s6) var(--s5); display: grid; gap: var(--s5); }
+  li { display: flex; gap: var(--s3); }
+  .rank { padding-top: 3px; }
+  .row { flex: 1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s2); }
+  .name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s3); font: 550 17px/1.4 var(--font); letter-spacing: -.02em; }
+  strong { font: 600 24px/1 var(--font); letter-spacing: -.03em; }
+  .track { grid-column: 1 / -1; background: var(--raised); height: 8px; }
+  .bar { height: 100%; background: var(--bar-hover); }
+  li:first-child strong { color: var(--accent); }
+  li:first-child .bar { background: var(--accent); }
+  @media (max-width: 540px) {
+    ol { margin-block: var(--s5) var(--s4); gap: var(--s4); }
+    li { gap: var(--s2); }
+    .name { font-size: 15px; flex-direction: column; }
+    strong { font-size: 20px; }
+  }
+</style>

@@ -1,44 +1,55 @@
 ---
 import Figure from './Figure.astro';
 import { fmt, MAX } from '../../lib/scores';
-import type { ScoredRun } from '../../lib/data';
-
-interface Props { run: ScoredRun }
-const { run } = Astro.props;
-const criteria = run.challenge.data.rubric.map(({ label, key }) => ({ label, value: run.entry.data.scores![key] }));
+import { examples } from './example';
 ---
-<Figure number="03" title="the mean score" seconds={7} source={`${run.challenge.data.short ?? run.challenge.data.title} · ${run.model.data.name} × ${run.harness.data.name}`}>
-  <div class="chart">
-    <div class="scale">
-      <div class="plot">
-        {[0, 2, 4, 6, 8, 10].map(n => (
-          <div class="tick" style={{bottom: n / MAX * 100 + '%'}} aria-hidden="true"><span>{n}</span></div>
-        ))}
-        {criteria.map(({label,value},i) => (
-          <div class="column">
-            <span class="bar" style={{height: value / MAX * 100 + '%'}} data-motion={`fill ${0.15 + i*.5} ${1.55 + i*.5}`}></span>
-            <span class="key">{label} <b>{value}</b></span>
+<Figure number="02" title="one rubric for all outputs" seconds={5} source="example scores">
+  <div class="choices" role="radiogroup" aria-label="show grades for">
+    {examples.map(({ output, pair, grades, score }) => (
+      <>
+        <input class="sr-only" type="radio" name="output" id={`output-${output}`} aria-describedby={`grades-${output}`} checked={output === 1} />
+        <label for={`output-${output}`}>output {output}</label>
+        <div class="panel" id={`grades-${output}`}>
+          <p class="meta">{pair}</p>
+          <div class="chart">
+            <div class="scale">
+              <div class="plot">
+                {[0, 2, 4, 6, 8, 10].map(n => (
+                  <div class="tick" style={{bottom: n / MAX * 100 + '%'}} aria-hidden="true"><span>{n}</span></div>
+                ))}
+                {grades.map((value,i) => (
+                  <div class="column">
+                    <span class="bar" style={{height: value / MAX * 100 + '%'}} data-motion={`fill ${0.15 + i*.5} ${1.55 + i*.5}`}></span>
+                    <span class="key">criterion {i+1} <b>{value}</b></span>
+                  </div>
+                ))}
+              </div>
+              <div class="mean" style={{bottom: score / MAX * 100 + '%'}} data-motion="reveal 2.7 4">
+                <span>{fmt(score)}</span>
+              </div>
+            </div>
           </div>
-        ))}
-      </div>
-      <div class="mean" style={{bottom: run.total / MAX * 100 + '%'}} data-motion="reveal 3.6 5.4">
-        <span>{fmt(run.total)}</span>
-      </div>
-    </div>
+          <p class="equation">
+            <span>({grades.join(' + ')}) ÷ {grades.length}</span>
+            <span data-motion="fade 3.8 4.8">= <strong>{fmt(score)}</strong></span>
+          </p>
+        </div>
+      </>
+    ))}
   </div>
-  <p class="equation">
-    <span>
-      ({criteria.map((c, i) => (
-        <span data-motion={`fade ${0.5 + i * .5} ${1.5 + i * .5}`}>{i > 0 && ' + '}{c.value}</span>
-      ))}) ÷ {criteria.length}
-    </span>
-    <span data-motion="fade 5.1 6.4">= <strong>{fmt(run.total)}</strong></span>
-  </p>
 </Figure>
 <style>
-  .chart { padding: var(--s6) 0 72px var(--s4); }
+  .choices { display: flex; flex-wrap: wrap; margin-top: var(--s4); }
+  label { flex: 1; text-align: center; cursor: pointer; border-radius: var(--r-ctl); font: var(--t-ui); padding: 15px 0; color: var(--text-2); }
+  label:hover { color: var(--text); }
+  input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+  input:checked + label { background: var(--raised); color: var(--text); }
+  .panel { display: none; order: 1; width: 100%; }
+  input:checked + label + .panel { display: block; }
+  .meta { margin-top: var(--s3); text-align: center; }
+  .chart { padding: var(--s5) 0 72px var(--s4); }
   .scale { position: relative; }
-  .plot { display: flex; position: relative; height: 192px; margin-right: 56px; }
+  .plot { display: flex; position: relative; height: 168px; margin-right: 56px; }
   .column { flex: 1; position: relative; display: flex; align-items: end; justify-content: center; }
   .key { position: absolute; top: calc(100% + 10px); text-align: center; font-size: 14px; color: var(--text-2); }
   b { display: block; font-size: 18px; color: var(--text); font-weight: 550; }
@@ -54,7 +65,7 @@ const criteria = run.challenge.data.rubric.map(({ label, key }) => ({ label, val
     .plot { height: 156px; margin-right: 40px; }
     .mean span { font-size: 15px; padding-left: var(--s1); }
     .tick span { font-size: 10px; }
-    .key { font-size: clamp(10px, 3.15vw, 14px); }
+    .key { font-size: clamp(12px, 3.4vw, 14px); }
     .equation { font-size: 16px; }
     strong { font-size: 22px; }
   }

@@ -31,8 +31,8 @@ export function mountFigure(figure: HTMLElement) {
       case 'fill':
         track(node, start, end, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }]);
         break;
-      case 'down':
-        track(node, start, end, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }]);
+      case 'branch':
+        track(node, start, end, [{ clipPath: 'var(--origin)' }, { clipPath: 'inset(-48px -4px 0 0)' }]);
         break;
       case 'reveal':
         track(node, start, end, [{ clipPath: 'inset(-16px 100% -16px 0)' }, { clipPath: 'inset(-16px 0% -16px 0)' }]);
@@ -42,34 +42,6 @@ export function mountFigure(figure: HTMLElement) {
         break;
       case 'fade':
         track(node, start, end, [{ opacity: 0.12 }, { opacity: 1 }]);
-        break;
-      case 'shot': {
-        // Uniform horizontal travel, quadratic vertical motion up to the rim.
-        // After the swish the ball drops to the floor and loses energy on each bounce.
-        const frames = Array.from({ length: 121 }, (_, i) => {
-          const t = i / 120;
-          const x = 59 + 135 * t;
-          const y = 137 - 346 * t + 291 * t * t;
-          return { offset: 0.55 * t, transform: `translate(${x}px, ${y}px) rotate(${t * 300}deg)` };
-        });
-        const contacts = [[0.55, 194, 82], [0.73, 200, 152], [0.90, 187, 152], [1, 180, 152]];
-        for (let j = 1; j < contacts.length; j++) {
-          const [time, x, y] = contacts[j - 1];
-          const [next, endX, endY] = contacts[j];
-          const height = [0, 0, 21, 6][j];
-          for (let i = 1; i <= 24; i++) {
-            const t = i / 24;
-            const offset = time + (next - time) * t;
-            const px = x + (endX - x) * t;
-            const py = y + (endY - y) * t - 4 * height * t * (1 - t);
-            frames.push({ offset, transform: `translate(${px}px, ${py}px) rotate(${300 + (offset - 0.55) * 200}deg)` });
-          }
-        }
-        track(node, start, end, frames, 'linear');
-        break;
-      }
-      case 'net':
-        track(node, start, end, [1, 1.25, 0.9, 1.06, 1].map(y => ({ transform: `scaleY(${y})` })), 'linear');
         break;
     }
   }
@@ -111,6 +83,12 @@ export function mountFigure(figure: HTMLElement) {
   toggle.addEventListener('click', () => {
     if (time >= duration) seek(0);
     setPlaying(!playing);
+  });
+  figure.addEventListener('change', event => {
+    if (event.target instanceof HTMLInputElement && event.target.type === 'radio') {
+      setPlaying(false);
+      seek(duration);
+    }
   });
   controls.querySelector('[data-replay]')!.addEventListener('click', () => {
     seek(0);

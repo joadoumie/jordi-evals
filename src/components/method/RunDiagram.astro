@@ -1,22 +1,13 @@
 ---
 import Figure from './Figure.astro';
-import type { RunView } from '../../lib/data';
-import { url } from '../../lib/url';
-
-interface Props { run: RunView }
-const { run } = Astro.props;
-const minutes = run.entry.data.stats.minutes;
-const source = [
-  run.challenge.data.short ?? run.challenge.data.title,
-  minutes != null && `${minutes} min`,
-  `${run.nudgeCount} nudge${run.nudgeCount === 1 ? '' : 's'}`,
-].filter(Boolean).join(' · ');
-const pins = Array.from({ length: 10 }, (_, i) => 10 + i * 10);
+import Output from './Output.astro';
+import { examples } from './example';
+const pins = Array.from({ length: 9 }, (_, i) => 12 + i * 10);
 ---
-<Figure number="01" title="anatomy of a run" seconds={9} source={source}>
+<Figure number="01" title="one prompt, three runs" seconds={6} source="example">
   <div class="sequence">
-    <div class="stage">
-      <svg class="drawing" viewBox="0 0 300 222" role="img" aria-label="the lines of the prompt appear on a sheet of paper">
+    <div class="prompt-sheet">
+      <svg class="drawing" viewBox="0 0 300 222" aria-hidden="true">
         <defs>
           <linearGradient id="paper" x2="1" y2="1">
             <stop stop-color="#fcfaf1"/><stop offset="1" stop-color="#aaa9a2"/>
@@ -30,154 +21,107 @@ const pins = Array.from({ length: 10 }, (_, i) => 10 + i * 10);
             <path d="M16 20l9 7-9 7m14 0h10" stroke-width="4"/>
             <path d="M16 48H116" stroke-width="1.25"/>
             {[94,81,98,55,91,98,76,42].map((length, i) => (
-              <path d={`M16 ${62 + i*12 + (i>3 ? 8 : 0)}h${length}`} stroke-width="3.2" pathLength="1" stroke-dasharray="1" data-motion={`draw ${0.08+i*0.19} ${0.4+i*0.19}`} />
+              <path d={`M16 ${62 + i*12 + (i>3 ? 8 : 0)}h${length}`} stroke-width="3.2" pathLength="1" stroke-dasharray="1" data-motion={`draw ${0.08+i*0.13} ${0.4+i*0.13}`} />
             ))}
           </g>
         </g>
       </svg>
-      <div>
-        <h3>the prompt</h3>
-        <p>i ask for a basketball game that fits in one html file.</p>
-        <a href={url(`/challenges/${run.challenge.id}/#brief`)}>read the prompt <span>→</span></a>
-      </div>
+      <strong>shared prompt</strong>
     </div>
-
-    <div class="stage">
-      <svg class="drawing" viewBox="0 0 300 222" role="img" aria-label="a model chip sits under a terminal representing the harness">
-        <defs>
-          <linearGradient id="screen" x2="0.8" y2="1">
-            <stop stop-color="#444449"/><stop offset="1" stop-color="#161619"/>
-          </linearGradient>
-        </defs>
-        <path d="M21 139l129 60 129-60v11l-129 60-129-60z" fill="#333336" stroke="#868682"/>
-        <path d="M150 199v11" stroke="#aaa9a2"/>
-        <path d="M21 139l129-60 129 60-129 60z" fill="#27272b" stroke="#b0afa8"/>
-        <g transform="matrix(.86 .4 -.86 .4 150 79)" stroke="#737371" fill="none">
-          {[0,90,180,270].map(deg => (
-            <g transform={`rotate(${deg} 75 75)`}>
-              {pins.map((p,i) => <path d={`M${p+20} 34v-10l${i < 5 ? -7 : 7} -7V${i%2===0 ? 5 : 11}`} />)}
-              {pins.map((p,i) => <circle cx={p+20+(i < 5 ? -7 : 7)} cy={i%2===0 ? 5 : 11} r="1.5" fill="#a9a9a6"/>)}
-              <path d="M63 34v-17l-12 -12" stroke="#fff" stroke-width="3" data-motion="highlight 2 4.7"/>
-            </g>
-          ))}
-        </g>
-        <g data-motion="lift 2.2 3.2">
-          <path d="M53 131l97 45 97-45v10l-97 45-97-45z" fill="#0e0e10" stroke="#aeadab"/>
-          <path d="M53 131l97-45 97 45-97 45z" fill="#48484a" stroke="#dcdbd5"/>
-          {pins.map(p => (
-            <path d={`M${53+p*.91} ${132+p*.42}v8l-5 3m${199-1.82*p} -11v8l5 3`} stroke="#deddd7" stroke-width="3" fill="none"/>
-          ))}
-          <path d="M79 129l71-33 71 33-71 33z" fill="#aaa9a3" stroke="#fff"/>
-          <path d="M90 129l60-28 60 28-60 28z" fill="#737372"/>
-        </g>
-        <g data-motion="lift 3 4">
-          <g transform="matrix(1 .355 0 1 78 7)">
-            <rect x="5" y="-3" width="142" height="94" rx="6" fill="#82827f" stroke="#c2c2bf"/>
-            <rect width="142" height="94" rx="6" fill="url(#screen)" stroke="#f0eee6" stroke-width="1.5"/>
-            <path d="M0 18h142" stroke="#aaa"/>
-            {[10,18,26].map(x => <circle cx={x} cy="9" r="2" fill="#cecdc4"/>)}
-            <g fill="none" stroke="#e9e7df" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 31l10 7-10 7m15 0h10" stroke-width="3"/>
-              {[104,69,84].map((length,i) => <path d={`M15 ${57+i*11}h${length}`} stroke-width="3" pathLength="1" stroke-dasharray="1" data-motion={`draw ${3.7+i*.3} ${4.2+i*.3}`} />)}
-            </g>
-          </g>
-        </g>
-      </svg>
-      <div>
-        <h3>model × harness</h3>
-        <p>{run.model.data.name} writes the code. {run.harness.data.name} gives it access to files and tools.</p>
-        <a href={run.href + '#setup'}>inspect the setup <span>→</span></a>
-      </div>
+    <div class="fork" aria-hidden="true">
+      {['base','signal'].map(layer => (
+        <svg class={layer} viewBox="0 0 100 300" preserveAspectRatio="none" fill="none"
+          data-motion={layer === 'signal' ? 'branch 1.1 2.4' : undefined}>
+          <path class="wide" d="M0 150H98M35 150V62Q35 50 47 50H98M35 150V238Q35 250 47 250H98"/>
+          <path class="narrow" d="M105 -31H65Q35 -31 35 -22V240Q35 250 65 250H98M35 50H98M35 150H98"/>
+        </svg>
+      ))}
     </div>
-
-    <div class="stage">
-      <svg class="drawing" viewBox="0 0 300 222" role="img" aria-label="the finished game, illustrated by a shot falling through a hoop">
-        <defs>
-          <linearGradient id="floor" x2="1" y2="1">
-            <stop stop-color="#777774"/><stop offset="1" stop-color="#343437"/>
-          </linearGradient>
-          <radialGradient id="leather" cx="30%" cy="24%" r="80%">
-            <stop stop-color="#fffef6"/><stop offset="1" stop-color="#aaa9a0"/>
-          </radialGradient>
-        </defs>
-        <g data-motion="lift 5.3 6.25">
-          <path d="M24 152l126 53 126-53v8l-126 53-126-53z" fill="#313134" stroke="#868684"/>
-          <g transform="matrix(.9 .375 -.9 .375 150 100)">
-            <rect width="140" height="140" fill="url(#floor)" stroke="#dad9d1" stroke-width="1.5"/>
-            {Array.from({length: 19},(_,i)=><path d={`M${7+i*7} 0v140`} stroke="#0e0e10" opacity=".24" />)}
-            <g stroke="#e6e4df" fill="none" stroke-width="1.5">
-              <rect x="7" y="7" width="126" height="126"/>
-              <path d="M53 7V58H87V7" fill="#303032" />
-              <circle cx="70" cy="58" r="17"/>
-              <path d="M14 7V42a56 56 0 0 0 112 0V7M53 133a17 17 0 0 1 34 0"/>
+    {examples.map(({pair, output}, i) => (
+      <div class="lane" style={{gridRow: i+1}}>
+        <div class="setup">
+          <svg viewBox="0 0 150 122" aria-hidden="true" fill="none" stroke-linejoin="round">
+            <path d="M6 81l69 33 69-33v-6H6z" fill="#39393c" stroke="#91918e"/>
+            <path d="M6 75l69-33 69 33-69 33z" fill="#242428" stroke="#c3c2bc"/>
+            <g transform="matrix(.69 .33 -.69 .33 75 42)" stroke="#898986">
+              {[0,90,180,270].map(deg => (
+                <g transform={`rotate(${deg} 50 50)`}>
+                  {pins.map((x,j) => <path d={`M${x} 22v-9l${j<4?-6:6} -6v-5`}/>)}
+                  <path d="M42 22v-9l-6-6v-5" stroke="white" stroke-width="4" data-motion={`highlight ${1.9+i*.2} ${3.9+i*.2}`}/>
+                </g>
+              ))}
             </g>
-          </g>
-          <path d="M224 141l10-5 10 5-10 5z" fill="#151518" stroke="#b3b2ab"/>
-          <path d="M234 141V57l-16 9" stroke="#111114" stroke-width="7" fill="none"/>
-          <path d="M237 141V55l-19 9" stroke="#cccac2" stroke-width="2" fill="none"/>
-          <g transform="matrix(1 .42 0 1 175 15)" stroke="#e6e5de">
-            <rect width="80" height="53" fill="#2d2d31" fill-opacity=".78" stroke-width="2"/>
-            <rect x="25" y="24" width="30" height="23" fill="none" stroke-width="1.5"/>
-          </g>
-          <path d="M215 79l-9 4" stroke="#eeece6" stroke-width="3"/>
-          <g transform="translate(194 82)">
-            <g data-motion="net 7.49 8.28" stroke="#c7c6be" stroke-width="1" fill="none">
-              <path d="M-17 0l7 29q10 6 20 0L17 0M-15 8q15 9 30 0M-13 18q13 8 26 0M-16 3l15 29m-7-27L7 31M0 6l12 19M16 3L1 32M8 5L-7 31M0 6l-12 19"/>
+            <g data-motion={`lift ${1.7+i*.2} ${2.55+i*.2}`}>
+              <path d="M28 68l47 22 47-22v7L75 97 28 75z" fill="#161619" stroke="#c9c8c2"/>
+              <path d="M28 68l47-22 47 22-47 22z" fill="#777775" stroke="#dddcd5"/>
+              {pins.map(x => (
+                <path d={`M${28+x*.45} ${69+x*.21}v6l-3 2m${100-.9*x} -8v6l3 2`} stroke="#eeede6" stroke-width="2"/>
+              ))}
             </g>
-          </g>
-          <ellipse cx="194" cy="82" rx="18" ry="6" fill="none" stroke="#a2a29d" stroke-width="2.5"/>
-        </g>
-        <g data-motion="fade 5.8 6.3">
-          <path d="M59 137Q126.5 -36 194 82" fill="none" stroke="#deDDD7" stroke-width="1.75" stroke-dasharray="2 6" stroke-linecap="round"/>
-          <g transform="translate(180 152)" data-motion="shot 6.1 8.8">
-            <circle r="12" fill="url(#leather)" stroke="#f8f7ef"/>
-            <path d="M-12 0h24M0-12v24M-9-8Q1 0-9 8M9-8Q-1 0 9 8" stroke="#343436" stroke-width="1.2" fill="none"/>
-          </g>
-          <path d="M176 82a18 6 0 0 0 36 0" stroke="#fffef5" stroke-width="2.5" fill="none"/>
-        </g>
-      </svg>
-      <div>
-        <h3>the output</h3>
-        <p>i play the build and check it against the rubric, from shot physics to boss fights.</p>
-        <a href={run.href}>open the game <span>→</span></a>
+            <g data-motion={`lift ${2.45+i*.2} ${3.25+i*.2}`}>
+              <g transform="matrix(1 .36 0 1 39 4)">
+                <rect x="3" y="-2" width="72" height="48" rx="4" fill="#81817d" stroke="#c3c2bc"/>
+                <rect width="72" height="48" rx="4" fill="#2b2b30" stroke="#efeee6" stroke-width="1.5"/>
+                <path d="M0 10h72" stroke="#a9a9a6"/>
+                {[6,11,16].map(x => <circle cx={x} cy="5" r="1.3" fill="#cecdc4"/>)}
+                {[49,34,45].map((len,j) => (
+                  <path d={`M9 ${20+j*9}h${len}`} stroke="#e9e7df" stroke-width="2.6" pathLength="1" stroke-dasharray="1" data-motion={`draw ${3+j*.17+i*.2} ${3.4+j*.17+i*.2}`}/>
+                ))}
+              </g>
+            </g>
+          </svg>
+          <strong>{pair}</strong>
+        </div>
+        <div class="arrow" aria-hidden="true">
+          <div data-motion={`reveal ${3.6+i*.2} ${4.5+i*.2}`}></div>
+        </div>
+        <div class="artifact">
+          <Output number={output} />
+          <strong>output {output}</strong>
+        </div>
       </div>
-    </div>
-    {[1.55,4.65].map((start,i) => (
-      <svg class={`arrow arrow-${i}`} viewBox="0 0 100 20" fill="none" aria-hidden="true">
-        <path d="M0 10H96m-7-6 7 6-7 6" stroke="#767675" stroke-width="1.5"/>
-        <path d="M0 10H96" stroke="#fffef6" stroke-width="2.5" pathLength="1" stroke-dasharray="1" data-motion={`draw ${start} ${start+0.95}`} />
-      </svg>
     ))}
   </div>
+  <p>the harness is the app that gives the model its tools. runs 1 and 2 share a harness. runs 1 and 3 share a model.</p>
 </Figure>
 
 <style>
-  .sequence { container-type: inline-size; position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9%; padding: var(--s4) 2% var(--s3); }
-  .drawing { display: block; width: 100%; margin-bottom: var(--s4); }
-  .arrow { position: absolute; width: 10%; top: calc(24px + 9.7cqw); transform: translate(-50%,-50%); }
-  .stage, .stage > div { display: flex; flex-direction: column; }
-  .stage > div { flex: 1; align-items: flex-start; }
-  .stage p { flex: 1; }
-  .arrow-0 { left: 32.5%; }
-  .arrow-1 { left: 67.5%; }
-  h3 { font: 600 21px/1.2 var(--font); letter-spacing: -0.025em; }
-  p { font-size: 15px; color: var(--text-2); margin-top: var(--s2); line-height: 1.5; text-wrap: pretty; }
-  a { display: inline-block; font: var(--t-ui); padding-block: 12px; margin-top: var(--s1); }
-  a span { display: inline-block; margin-left: var(--s1); transition: transform var(--t-fast); }
-  a:hover span { transform: translateX(4px); }
-  @media (min-width: 801px) and (max-height: 820px) {
-    .sequence { padding-block: var(--s3) 0; }
-    .drawing { margin-bottom: var(--s3); }
-    .arrow { top: calc(16px + 9.7cqw); }
+  .sequence { display: grid; grid-template-columns: 19% 13% 1fr; grid-template-rows: repeat(3, clamp(108px, 9vw, 130px)); align-items: center; margin: var(--s4) 0; }
+  .prompt-sheet, .fork { grid-row: 1 / 4; }
+  .prompt-sheet { text-align: center; }
+  .drawing { display: block; width: 100%; margin-bottom: var(--s2); }
+  .fork { position: relative; height: 100%; --origin: inset(50% 100% 50% 0); }
+  .fork svg { position: absolute; width: 100%; height: 100%; stroke: #626265; overflow: visible; }
+  .fork path { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
+  .fork .signal { stroke: #d6d5ce; }
+  .arrow { height: 1.5px; background: #626265; }
+  .arrow div { height: 100%; background: #d6d5ce; }
+  .narrow { display: none; }
+  .lane { display: grid; grid-column: 3; grid-template-columns: 46% 18% 36%; align-items: center; }
+  .setup, .artifact { display: flex; align-items: center; justify-content: center; gap: var(--s3); position: relative; }
+  .setup::before, .artifact::before { content: ''; position: absolute; top: 50%; left: -2px; width: 8px; height: 8px; border: solid #d6d5ce; border-width: 1.5px 1.5px 0 0; transform: translate(-100%,-50%) rotate(45deg); }
+  .setup svg, .artifact :global(svg) { width: clamp(80px, 9vw, 124px); }
+  strong { font: 550 clamp(15px, 1.3vw, 18px)/1.35 var(--font); letter-spacing: -.02em; }
+  p { text-align: center; font-size: 15px; color: var(--text-2); text-wrap: balance; }
+  @media (max-width: 1140px) {
+    .setup, .artifact { flex-direction: column; gap: 0; }
+    .setup svg, .artifact :global(svg) { width: 96px; }
   }
-  @media (max-width: 800px) {
-    .sequence { grid-template-columns: 1fr; padding: var(--s4) 0 0; gap: var(--s5); }
-    .stage { display: grid; grid-template-columns: 36% 1fr; align-items: center; gap: var(--s3); position: relative; }
-    .drawing { margin: 0; }
-    .arrow { grid-column: 1 / 2; width: 32px; left: 18%; top: calc(100% + 16px); transform: translate(-50%, -50%) rotate(90deg); }
-    .arrow-0 { grid-row: 1 / 2; }
-    .arrow-1 { grid-row: 2 / 3; }
-    h3 { font-size: 18px; }
-    p { font-size: 14px; }
+  @media (max-width: 760px) {
+    .sequence { grid-template-columns: 12% 1fr; grid-template-rows: repeat(3, 120px); margin-top: 100px; position: relative; }
+    .prompt-sheet { position: absolute; bottom: 100%; left: 12%; display: flex; gap: var(--s2); align-items: center; }
+    .drawing { width: 100px; margin: 0; }
+    .fork { grid-column: 1; --origin: inset(-48px 0 110% 0); }
+    .wide { display: none; }
+    .narrow { display: block; }
+    .lane { grid-column: 2; grid-template-columns: 53% 12% 35%; }
+    strong { font-size: 14px; }
+    p { font-size: 14px; text-align: left; }
+  }
+  @media (max-width: 450px) {
+    .sequence { grid-template-columns: 9% 1fr; }
+    .prompt-sheet { left: 9%; }
+    .setup svg, .artifact :global(svg) { width: min(100%, 84px); }
+    strong { font-size: clamp(12px, 3.4vw, 14px); text-align: center; }
   }
 </style>

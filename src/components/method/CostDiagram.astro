@@ -1,0 +1,94 @@
+---
+import Figure from './Figure.astro';
+import { usageCost, usageLines, usageTokens, type Usage } from '../../lib/usage';
+import { fmt } from '../../lib/scores';
+
+interface Props { usage: Usage; source: string }
+const { usage, source } = Astro.props;
+const tokens = usageTokens(usage);
+const cost = usageCost(usage);
+const number = (n: number) => n.toLocaleString('en-US');
+const lines = usageLines(usage);
+const percent = (value: number) => (100 * value).toFixed(1) + '%';
+const shades = ['#898985', '#646468', '#e9e7df', '#b0b0ac'];
+let tokenEdge = 0, costEdge = 0;
+// Each end of a band uses its own scale. At the top the width represents
+// tokens. At the bottom it represents dollars, before rounding.
+const bands = lines.map((line, index) => {
+  const top = tokenEdge;
+  const bottom = costEdge;
+  tokenEdge += 600 * line.tokens / tokens;
+  costEdge += 600 * line.usd / cost;
+  return {
+    ...line, color: shades[index], top, bottom,
+    tokenWidth: tokenEdge - top, costWidth: costEdge - bottom,
+    path: `M${top} 0H${tokenEdge}C${tokenEdge} 65 ${costEdge} 65 ${costEdge} 130H${bottom}C${bottom} 65 ${top} 65 ${top} 0`,
+  };
+});
+---
+<Figure number="02" title="tokens and cost" seconds={6} source={source}>
+  <div class="chart">
+    <div class="label"><span>share of tokens</span><strong>{number(tokens)}</strong></div>
+    <div class="flow">
+      <svg viewBox="0 0 600 158" preserveAspectRatio="none" role="img" aria-label="each band connects a share of logged tokens to its share of the api cost. exact values are listed below.">
+        <g transform="translate(0 14)">
+          <g data-motion="down 1.3 3.8">
+            {bands.map(b => <path d={b.path} fill={b.color} opacity=".32" stroke="var(--surface)" stroke-width="2"/>)}
+          </g>
+        </g>
+        {bands.map((b,i) => (
+          <g fill={b.color}>
+            <rect x={b.top} y="0" width={Math.max(0,b.tokenWidth-2)} height="14" data-motion={`fade ${i*.3} ${.7+i*.3}`} />
+            <rect x={b.bottom} y="144" width={Math.max(0,b.costWidth-2)} height="14" data-motion={`fade ${3.4+i*.25} ${4.1+i*.25}`} />
+          </g>
+        ))}
+      </svg>
+      <div class="shares" aria-hidden="true">
+        {bands.filter(b => b.tokenWidth > 170).map(b => (
+          <span class="dominant" style={{left: (b.top+b.tokenWidth/2)/6+'%'}} data-motion="fade 1.5 2.4">{b.k} · {percent(b.tokens/tokens)}</span>
+        ))}
+        {bands.map((b,i) => (
+          <span class="share" style={{left: (b.bottom+b.costWidth/2)/6+'%'}} data-motion={`fade ${3.6+i*.25} ${4.4+i*.25}`}>{percent(b.usd/cost)}</span>
+        ))}
+      </div>
+    </div>
+    <div class="label" data-motion="fade 4.1 5.3"><span>share of cost</span><strong>${fmt(cost)}</strong></div>
+  </div>
+  <table>
+    <thead><tr><th>type</th><th>tokens</th><th>$/1m</th><th>cost</th></tr></thead>
+    <tbody>
+      {bands.map(b => (
+        <tr>
+          <th scope="row"><span style={{background:b.color}}></span>{b.k}</th>
+          <td>{number(b.tokens)}</td>
+          <td>{b.rate == null ? '—' : '$' + fmt(b.rate)}</td>
+          <td>${fmt(b.usd)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p class="meta">i round after adding, so the rows can be a cent off.</p>
+</Figure>
+<style>
+  .chart { margin: var(--s5) 0 var(--s4); }
+  .flow { position: relative; margin: var(--s2) 0; }
+  svg { display: block; height: clamp(132px, 12vw, 174px); width: 100%; }
+  .shares span { position: absolute; transform: translateX(-50%); font: 500 13px/1 var(--mono); white-space: nowrap; color: #fff; }
+  .dominant { top: 20%; }
+  .share { bottom: 17%; }
+  .meta { color: var(--text-2); margin-top: var(--s2); }
+  .label { display: flex; justify-content: space-between; align-items: baseline; color: var(--text-2); font-size: 14px; }
+  strong { font: var(--t-score); letter-spacing: -0.025em; color: var(--text); }
+  table { border-collapse: collapse; width: 100%; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; }
+  th, td { font-weight: 450; padding: var(--s1) 0; }
+  th:first-child { text-align: left; }
+  thead th { font: var(--t-meta); color: var(--text-2); }
+  tbody span { display: inline-block; height: 10px; width: 10px; margin-right: var(--s2); }
+  @media (max-width: 540px) {
+    .shares span { font-size: clamp(10px, 2.9vw, 12px); }
+    table { font-size: clamp(12px, 3.5vw, 14px); }
+    tbody span { width: 8px; height: 8px; margin-right: 4px; }
+    thead th { font-size: 11px; }
+    strong { font-size: 17px; }
+  }
+</style>

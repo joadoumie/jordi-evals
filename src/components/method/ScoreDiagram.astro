@@ -1,0 +1,61 @@
+---
+import Figure from './Figure.astro';
+import { fmt, MAX } from '../../lib/scores';
+import type { ScoredRun } from '../../lib/data';
+
+interface Props { run: ScoredRun }
+const { run } = Astro.props;
+const criteria = run.challenge.data.rubric.map(({ label, key }) => ({ label, value: run.entry.data.scores![key] }));
+---
+<Figure number="03" title="the mean score" seconds={7} source={`${run.challenge.data.short ?? run.challenge.data.title} · ${run.model.data.name} × ${run.harness.data.name}`}>
+  <div class="chart">
+    <div class="scale">
+      <div class="plot">
+        {[0, 2, 4, 6, 8, 10].map(n => (
+          <div class="tick" style={{bottom: n / MAX * 100 + '%'}} aria-hidden="true"><span>{n}</span></div>
+        ))}
+        {criteria.map(({label,value},i) => (
+          <div class="column">
+            <span class="bar" style={{height: value / MAX * 100 + '%'}} data-motion={`fill ${0.15 + i*.5} ${1.55 + i*.5}`}></span>
+            <span class="key">{label} <b>{value}</b></span>
+          </div>
+        ))}
+      </div>
+      <div class="mean" style={{bottom: run.total / MAX * 100 + '%'}} data-motion="reveal 3.6 5.4">
+        <span>{fmt(run.total)}</span>
+      </div>
+    </div>
+  </div>
+  <p class="equation">
+    <span>
+      ({criteria.map((c, i) => (
+        <span data-motion={`fade ${0.5 + i * .5} ${1.5 + i * .5}`}>{i > 0 && ' + '}{c.value}</span>
+      ))}) ÷ {criteria.length}
+    </span>
+    <span data-motion="fade 5.1 6.4">= <strong>{fmt(run.total)}</strong></span>
+  </p>
+</Figure>
+<style>
+  .chart { padding: var(--s6) 0 72px var(--s4); }
+  .scale { position: relative; }
+  .plot { display: flex; position: relative; height: 192px; margin-right: 56px; }
+  .column { flex: 1; position: relative; display: flex; align-items: end; justify-content: center; }
+  .key { position: absolute; top: calc(100% + 10px); text-align: center; font-size: 14px; color: var(--text-2); }
+  b { display: block; font-size: 18px; color: var(--text); font-weight: 550; }
+  .bar { width: 46%; background: linear-gradient(#b4b3ad,#646461); transform-origin: bottom; }
+  .tick, .mean { position: absolute; width: 100%; height: 1px; background: #38383a; }
+  .tick span { position: absolute; right: calc(100% + 10px); translate: 0 -50%; font: var(--t-meta); color: var(--text-2); }
+  .mean { height: 2px; background: repeating-linear-gradient(to right, #fff 0 5px, transparent 5px 9px); }
+  .mean span { position: absolute; right: 0; top: 1px; translate: 0 -50%; font: var(--t-score); background: var(--surface); padding-left: var(--s2); }
+  .equation { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: var(--s2); font-size: 21px; color: var(--text-2); }
+  strong { font-size: 32px; font-weight: 550; letter-spacing: -0.035em; color: var(--text); }
+  @media (max-width: 540px) {
+    .chart { padding: var(--s5) 0 64px 18px; }
+    .plot { height: 156px; margin-right: 40px; }
+    .mean span { font-size: 15px; padding-left: var(--s1); }
+    .tick span { font-size: 10px; }
+    .key { font-size: clamp(10px, 3.15vw, 14px); }
+    .equation { font-size: 16px; }
+    strong { font-size: 22px; }
+  }
+</style>

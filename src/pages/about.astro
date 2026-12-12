@@ -1,38 +1,90 @@
 ---
 import Base from '../layouts/Base.astro';
+import RunDiagram from '../components/method/RunDiagram.astro';
+import CostDiagram from '../components/method/CostDiagram.astro';
+import ScoreDiagram from '../components/method/ScoreDiagram.astro';
+import { isScored, loadRuns } from '../lib/data';
+import { usageLines, usageTokens } from '../lib/usage';
+
+const runs = await loadRuns();
+const game = runs.find(r => r.entry.id === 'heat-check/gpt-6.3-astra--codex-cli');
+const intro = runs.find(r => r.entry.id === 'youtube-intro/claude-fable-5-2--claude-code');
+const usage = game?.entry.data.stats.usage;
+const cost = game?.cost ?? 0;
+const outputCost = usage && usageLines(usage).find(line => line.k === 'output')?.usd;
+const percent = (fraction: number) => (fraction * 100).toFixed(1) + '%';
 ---
-<Base title="method" current="method" description="how jordi-evals runs and scores challenges.">
-  <header class="ch-head">
-    <h1 class="ch-title">method</h1>
-    <p class="lede">how a run happens, and what the numbers mean. short version: it's my opinion, written down carefully.</p>
+<Base title="method" current="method" description="how i run a task, count nudges, calculate token costs, and score each model and harness.">
+  <header>
+    <h1>method</h1>
+    <p>a run is one attempt at a task by one model in one harness. i record the setup and score the result by hand.</p>
   </header>
 
-  <section class="split">
-    <div class="prose">
-      <h2>a run</h2>
-      <p>a <strong>task</strong> has one prompt and a scoring rubric. a <strong>run</strong> is one model inside one harness attempting it. claude code, codex cli, and cursor are harnesses. the model is whatever's driving.</p>
-      <ul>
-        <li>the run page shows the exact prompt, including any changes to the task prompt.</li>
-        <li>each run lists its starting point, from an empty folder to an existing project.</li>
-        <li>default harness settings unless the task says otherwise. if i change one, it's in the run notes.</li>
-        <li>the timer starts when i hit enter and stops when the agent says it's done (or when i give up).</li>
-      </ul>
+  {game && <RunDiagram run={game} />}
 
-      <h2>nudges</h2>
-      <p>anything i type after the first prompt counts as a nudge: pointing out a bug, saying "keep going", approving a plan it asked me about. every run shows the count, and most rubrics have an autonomy criterion that loses points for them.</p>
-      <p>permission prompts don't count. clicking "yes, run that command" isn't steering.</p>
-
-      <h2>scores</h2>
-      <p>i score each criterion from 0 to 10. the average is the run’s score. each task has its own ranking. runs awaiting a score come last, newest first, and you can still open the output.</p>
-      <ul>
-        <li><strong>0</strong>: nothing usable came out</li>
-        <li><strong>5</strong>: does the job, and i'd have to fix a few things</li>
-        <li><strong>10</strong>: i'd ship it as is</li>
-      </ul>
-      <p>cost is the api price of the tokens the harness logged. the run page lists rates and any gaps. a dash means the number is missing.</p>
-
-      <h2>caveats</h2>
-      <p>one run per pair is a sample size of one. models are nondeterministic, harnesses update weekly, and i have taste. treat every number here as "this happened once, on this date", not a ranking of anything bigger.</p>
+  <section>
+    <div class="notes">
+      <h2>what i record</h2>
+      <p>the clock starts when i send the prompt. it stops when the agent says it’s done or i give up. the run page lists the exact prompt, starting files and any changes to the default settings.</p>
+      <h3>nudges</h3>
+      <p>“keep going” counts. so does pointing out a bug or approving a plan. clicking a permission prompt to let a command run doesn’t. i record each follow-up verbatim.</p>
+      <h3>tokens and cost</h3>
+      <p>i divide each token count by a million, multiply by its api rate and add the results.</p>
+      {usage && cost > 0 && outputCost != null && (
+        <p>follow the lightest band in figure 2. output accounts for {percent(usage.output / usageTokens(usage))} of the tokens but {percent(outputCost / cost)} of the cost.</p>
+      )}
+      <p>the total is an api estimate. i flag gaps in the log on the run page. a dash means the number is missing.</p>
+      {game && <a href={game.href + '#usage'}>see the cost breakdown →</a>}
     </div>
+    {game && usage && cost > 0 && (
+      <CostDiagram usage={usage} source={`${game.challenge.data.short ?? game.challenge.data.title} · ${game.model.data.name} × ${game.harness.data.name}`} />
+    )}
   </section>
+
+  <section>
+    <div class="notes">
+      <h2>how i score</h2>
+      <p>each task has its own rubric. i score each criterion out of ten and take the average. every criterion carries the same weight.</p>
+      <dl>
+        <div><dt>0</dt><dd>nothing usable came out.</dd></div>
+        <div><dt>5</dt><dd>it works, with a few things i’d have to fix.</dd></div>
+        <div><dt>10</dt><dd>i’d ship it as is.</dd></div>
+      </dl>
+      <p>for the youtube intro, i judged the picture, how closely it followed the brief, the sound and how much help i gave. each nudge costs two points on autonomy for this task.</p>
+      {intro && <a href={intro.href}>watch the two intros →</a>}
+    </div>
+    {intro && isScored(intro) && <ScoreDiagram run={intro} />}
+  </section>
+
+  <aside>
+    <h2>reading the rankings</h2>
+    <p>i rank runs within each task. anything awaiting a score sits below the ranked runs, newest first. you can still open it.</p>
+    <p>one attempt tells you what happened that day. the same model can do something different tomorrow, the harness can change, and i’m still the only judge.</p>
+  </aside>
 </Base>
+
+<style>
+  header { margin: var(--s7) 0 var(--s6); max-width: 640px; }
+  h1 { font: 600 clamp(36px, 4vw, 48px)/1.1 var(--font); letter-spacing: -0.04em; }
+  section { margin-top: var(--s8); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: var(--s7); align-items: center; }
+  .notes { max-width: 48ch; }
+  h2 { font: var(--t-title); letter-spacing: -0.03em; }
+  h3 { font-size: 17px; font-weight: 600; margin-top: var(--s4); }
+  p, dl { color: var(--text-2); margin-top: var(--s3); text-wrap: pretty; }
+  h3 + p { margin-top: var(--s1); }
+  section p, dl, aside p { font-size: 16px; }
+  dl { margin-block: var(--s4); }
+  dl div { display: flex; margin-block: var(--s2); }
+  dt { min-width: var(--s5); color: var(--text); font-weight: 600; }
+  a { display: inline-block; margin-top: var(--s3); font: var(--t-ui); padding: var(--s2) 0; }
+  a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  aside { margin-top: var(--s8); max-width: 64ch; }
+  @media (max-height: 820px), (max-width: 980px) {
+    header { margin: var(--s6) 0 var(--s5); }
+  }
+  @media (max-width: 980px) {
+    section { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+    section, aside { margin-top: var(--s7); }
+    .notes { max-width: 64ch; }
+  }
+</style>

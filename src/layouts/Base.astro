@@ -50,7 +50,7 @@ const here = (k: Props['current']) => (current === k ? 'page' : undefined);
           <a class="back" href={back.href}>← {back.label}</a>
         ) : (
           <nav class="nav">
-            <a href={url('/')} aria-current={here('scores')}>rankings</a>
+            <a href={url('/')} aria-current={here('scores')}>tasks</a>
             <a href={url('/gallery/')} aria-current={here('gallery')}>gallery</a>
             <a href={url('/about/')} aria-current={here('method')}>method</a>
           </nav>

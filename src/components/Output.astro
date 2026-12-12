@@ -2,16 +2,16 @@
 import type { RunView } from '../lib/data';
 import Media from './Media.astro';
 
-interface Props { run: RunView }
-const { run } = Astro.props;
+interface Props { run: RunView; compact?: boolean }
+const { run, compact = false } = Astro.props;
 const name = `${run.model.data.name} × ${run.harness.data.name}`;
 const { visuals } = run;
 const first = visuals[0];
 const action = first?.type === 'game' ? 'play' : first?.type === 'video' || first?.type === 'youtube' ? 'watch' : 'view';
 ---
 <div class="output">
-  <a class="media" href={run.href} aria-haspopup={first ? 'dialog' : undefined} aria-label={`${action} ${run.challenge.data.short ?? run.challenge.data.title} by ${name}`}>
-    {run.cover ? <img src={run.cover} alt="" loading="lazy" /> : <span class="empty">no preview</span>}
+  <a class={compact ? 'quick' : 'media'} href={run.href} aria-haspopup={first ? 'dialog' : undefined} aria-label={`${action} ${run.challenge.data.short ?? run.challenge.data.title} by ${name}`}>
+    {!compact && (run.cover ? <img src={run.cover} alt="" loading="lazy" /> : <span class="empty">no preview</span>)}
     <span class={`badge ${action}`}>{action}</span>
   </a>
   {first && (
@@ -38,7 +38,7 @@ const action = first?.type === 'game' ? 'play' : first?.type === 'video' || firs
 
 <script>
   for (const dialog of document.querySelectorAll<HTMLDialogElement>('.output dialog')) {
-    const trigger = dialog.parentElement!.querySelector<HTMLAnchorElement>('a.media')!;
+    const trigger = dialog.parentElement!.querySelector<HTMLAnchorElement>('a')!;
     const stage = dialog.querySelector<HTMLElement>('.stage')!;
     const outputs = dialog.querySelectorAll('template');
     const buttons = dialog.querySelectorAll<HTMLButtonElement>('.seg button');
@@ -69,6 +69,13 @@ const action = first?.type === 'game' ? 'play' : first?.type === 'video' || firs
 </script>
 
 <style>
+  .quick { display: grid; place-items: center; min-height: 44px; }
+  .quick .badge { display: flex; justify-content: center; align-items: center; gap: var(--s2); width: 88px; padding: 11px 0; background: var(--surface); border-radius: var(--r-ctl); font: var(--t-label); transition: background var(--t-fast), color var(--t-fast); }
+  .quick .badge:not(.view)::before { content: ''; border-left: 8px solid; border-block: 5px solid transparent; }
+  .quick:hover .badge, .quick:focus-visible .badge { background: var(--text); color: var(--bg); }
+  @media (max-width: 540px) {
+    .quick .badge { width: 76px; }
+  }
   dialog {
     margin: auto;
     border: 0;

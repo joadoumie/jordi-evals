@@ -1,13 +1,65 @@
 ---
 import Base from '../layouts/Base.astro';
-import TaskBoard from '../components/TaskBoard.astro';
-import { loadChallenges } from '../lib/data';
+import Output from '../components/Output.astro';
+import { loadChallenges, isScored } from '../lib/data';
+import { fmt } from '../lib/scores';
+import { url } from '../lib/url';
 
 const tasks = await loadChallenges();
-const first = tasks.find((task) => task.runs.length) ?? tasks[0];
 ---
-<Base current="scores" title={first && `${first.label} rankings`}>
-  {first ? <TaskBoard view={first} /> : <p class="ch-head meta">no tasks yet.</p>}
+<Base current="scores">
+  <header class="landing">
+    <h1>same prompt.<br /><span>different agents.</span></h1>
+    <div class="about">
+      <p>i score each model × harness pair out of 10. play the games, watch the renders, and see if you agree.</p>
+      <a href={url('/about/')}>how i score <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <div class="tasks">
+    {tasks.map(({ entry, label, href, runs }) => {
+      const { artwork, category, teaser, summary, example } = entry.data;
+      const ranked = runs.filter(isScored).length;
+      return (
+        <section aria-labelledby={entry.id}>
+          <a class="task" href={href} data-task={entry.id}>
+            {artwork && (
+              <div class="art">
+                <img src={url(artwork.src)} alt="" style={{
+                  width: `${100 / (artwork.width / 100)}%`,
+                  transform: `translate(-${artwork.x}%, -${artwork.y}%)`,
+                }} />
+              </div>
+            )}
+            <div class="description">
+              <p class="meta">{category} · {runs.length} {runs.length === 1 ? 'run' : 'runs'}{example && ' · example'}</p>
+              <h2 id={entry.id}>{label}</h2>
+              <p class="blurb">{teaser ?? summary}</p>
+              <span class="go">{runs.length ? 'view rankings' : 'view task'} <span aria-hidden="true">→</span></span>
+            </div>
+          </a>
+          <ul role="list">
+            {runs.slice(0, 3).map((run) => (
+              <li>
+                <a class="run" href={run.href}>
+                  <span class="model">{run.model.data.name}</span>
+                  <span class="harness">{run.harness.data.name}</span>
+                </a>
+                {run.total == null ? <span class="meta unscored">awaiting score</span> : (
+                  <strong class:list={['mark', { lead: run.place === 1 && ranked > 1 }]}>
+                    {fmt(run.total)}<small> / 10</small>
+                  </strong>
+                )}
+                <Output run={run} compact />
+              </li>
+            ))}
+          </ul>
+          {runs.length > 3 && <a class="all" href={href}>all {runs.length} runs →</a>}
+        </section>
+      );
+    })}
+  </div>
+  {!tasks.length && <p class="meta">no tasks yet.</p>}
 </Base>
 
 <script>
@@ -19,3 +71,103 @@ const first = tasks.find((task) => task.runs.length) ?? tasks[0];
     if (task) location.replace(task.href + location.hash);
   }
 </script>
+
+<style>
+  .landing, .tasks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s5);
+  }
+  .landing { margin: var(--s8) 0 var(--s7); align-items: center; }
+  h1 { font: 600 clamp(42px, 5.55vw, 76px)/1.02 var(--font); letter-spacing: -0.05em; }
+  h1 span { color: var(--text-3); }
+  .about { max-width: 395px; color: var(--text-2); text-wrap: pretty; }
+  .about a, .go, .all { display: inline-flex; align-items: center; gap: var(--s2); font: var(--t-ui); color: var(--text); margin-top: var(--s3); }
+  .about a span, .go span { transition: transform var(--t-fast); }
+  .about a:hover span, .task:hover .go span { transform: translateX(4px); }
+
+  .task {
+    display: flex;
+    align-items: center;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: var(--r-media);
+    background: var(--surface);
+    min-height: 256px;
+    padding: var(--s5);
+  }
+  .description { position: relative; overflow-wrap: anywhere; }
+  .art + .description { width: 52%; }
+  .art {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    translate: 0 -50%;
+    aspect-ratio: 1;
+    width: 49%;
+    overflow: hidden;
+    mix-blend-mode: lighten;
+    mask-image: radial-gradient(ellipse 50% 50%, black 73%, transparent);
+    transition: transform 600ms var(--ease);
+  }
+  .art img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    max-width: none;
+  }
+  .task:hover .art { transform: scale(1.04); }
+  .task h2 { margin: var(--s2) 0; font: 600 clamp(28px, 2.7vw, 36px)/1.1 var(--font); letter-spacing: -0.04em; }
+  .blurb { color: var(--text-2); font-size: 15px; line-height: 1.5; text-wrap: pretty; max-width: 29ch; }
+  .go { margin-top: var(--s5); }
+  ul { list-style: none; margin-top: var(--s3); }
+  li { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s4); min-height: 56px; }
+  .run { overflow-wrap: anywhere; display: flex; gap: var(--s2); flex-wrap: wrap; align-items: baseline; line-height: 1.25; padding-block: var(--s2); }
+  .run:hover .model { text-decoration: underline; text-underline-offset: 4px; }
+  .model { font-weight: 550; letter-spacing: -0.02em; }
+  .harness { font-size: 14px; color: var(--text-3); }
+  .mark { font: var(--t-score); }
+  .mark small { font: var(--t-meta); color: var(--text-3); }
+  .lead { color: var(--accent); }
+
+  @media (max-height: 860px), (max-width: 1080px) {
+    .landing { margin: var(--s7) 0 var(--s6); }
+  }
+  @media (max-width: 1080px) {
+    .task { min-height: 232px; padding: var(--s4); }
+    .task h2 { font-size: clamp(24px, 3vw, 28px); }
+    .blurb { font-size: 14px; }
+    li { gap: var(--s3); }
+    .run { flex-direction: column; gap: var(--s1); }
+  }
+  @media (max-width: 800px) {
+    .landing, .tasks { grid-template-columns: 1fr; }
+    .landing { gap: var(--s4); margin: var(--s6) 0; }
+    h1 { font-size: clamp(34px, 10.6vw, 68px); }
+    .about { font-size: 16px; max-width: 48ch; }
+    .tasks { gap: var(--s6); }
+    .task { min-height: 204px; }
+    .art { max-width: 248px; }
+  }
+  @media (max-width: 540px) {
+    .landing { margin: var(--s5) 0; gap: var(--s3); }
+    .about { font-size: 15px; }
+    .task { padding: 20px; min-height: 184px; }
+    .go { margin-top: var(--s4); }
+    .task h2 { font-size: clamp(22px, 6.4vw, 26px); }
+    .art + .description { width: 54%; }
+    .art { width: 47%; }
+    .tasks { gap: var(--s5); }
+    li { gap: var(--s2); }
+    .model { font-size: 15px; }
+    .harness { font-size: 13px; }
+    .unscored { font-size: 11px; }
+  }
+  @media (max-width: 370px) {
+    .task { padding: var(--s3); }
+    .task h2 { font-size: 21px; }
+    .model { font-size: 14px; }
+    .unscored { max-width: 8ch; text-align: right; }
+  }
+</style>

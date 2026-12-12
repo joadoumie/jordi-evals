@@ -8,13 +8,7 @@ import { url } from '../lib/url';
 const tasks = await loadChallenges();
 ---
 <Base current="scores">
-  <header class="landing">
-    <h1>same prompt.<br /><span>different agents.</span></h1>
-    <div class="about">
-      <p>i score each model × harness pair out of 10. play the games, watch the renders, and see if you agree.</p>
-      <a href={url('/about/')}>how i score <span aria-hidden="true">→</span></a>
-    </div>
-  </header>
+  <h1 class="sr-only">coding agent rankings by task</h1>
 
   <div class="tasks">
     {tasks.map(({ entry, label, href, runs }) => {
@@ -73,18 +67,15 @@ const tasks = await loadChallenges();
 </script>
 
 <style>
-  .landing, .tasks {
+  .tasks {
+    margin-top: var(--s7);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s5);
   }
-  .landing { margin: var(--s8) 0 var(--s7); align-items: center; }
-  h1 { font: 600 clamp(42px, 5.55vw, 76px)/1.02 var(--font); letter-spacing: -0.05em; }
-  h1 span { color: var(--text-3); }
-  .about { max-width: 395px; color: var(--text-2); text-wrap: pretty; }
-  .about a, .go, .all { display: inline-flex; align-items: center; gap: var(--s2); font: var(--t-ui); color: var(--text); margin-top: var(--s3); }
-  .about a span, .go span { transition: transform var(--t-fast); }
-  .about a:hover span, .task:hover .go span { transform: translateX(4px); }
+  .go, .all { display: inline-flex; align-items: center; gap: var(--s2); font: var(--t-ui); color: var(--text); margin-top: var(--s3); }
+  .go span { transition: transform var(--t-fast); }
+  .task:hover .go span { transform: translateX(4px); }
 
   .task {
     display: flex;
@@ -131,9 +122,6 @@ const tasks = await loadChallenges();
   .mark small { font: var(--t-meta); color: var(--text-3); }
   .lead { color: var(--accent); }
 
-  @media (max-height: 860px), (max-width: 1080px) {
-    .landing { margin: var(--s7) 0 var(--s6); }
-  }
   @media (max-width: 1080px) {
     .task { min-height: 232px; padding: var(--s4); }
     .task h2 { font-size: clamp(24px, 3vw, 28px); }
@@ -142,23 +130,17 @@ const tasks = await loadChallenges();
     .run { flex-direction: column; gap: var(--s1); }
   }
   @media (max-width: 800px) {
-    .landing, .tasks { grid-template-columns: 1fr; }
-    .landing { gap: var(--s4); margin: var(--s6) 0; }
-    h1 { font-size: clamp(34px, 10.6vw, 68px); }
-    .about { font-size: 16px; max-width: 48ch; }
-    .tasks { gap: var(--s6); }
+    .tasks { grid-template-columns: 1fr; margin-top: var(--s6); gap: var(--s6); }
     .task { min-height: 204px; }
     .art { max-width: 248px; }
   }
   @media (max-width: 540px) {
-    .landing { margin: var(--s5) 0; gap: var(--s3); }
-    .about { font-size: 15px; }
     .task { padding: 20px; min-height: 184px; }
     .go { margin-top: var(--s4); }
     .task h2 { font-size: clamp(22px, 6.4vw, 26px); }
     .art + .description { width: 54%; }
     .art { width: 47%; }
-    .tasks { gap: var(--s5); }
+    .tasks { margin-top: var(--s5); gap: var(--s5); }
     li { gap: var(--s2); }
     .model { font-size: 15px; }
     .harness { font-size: 13px; }

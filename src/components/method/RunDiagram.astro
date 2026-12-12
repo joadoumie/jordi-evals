@@ -1,0 +1,127 @@
+---
+import Figure from './Figure.astro';
+import Output from './Output.astro';
+import { examples } from './example';
+const pins = Array.from({ length: 9 }, (_, i) => 12 + i * 10);
+---
+<Figure number="01" title="one prompt, three runs" seconds={6} source="example">
+  <div class="sequence">
+    <div class="prompt-sheet">
+      <svg class="drawing" viewBox="0 0 300 222" aria-hidden="true">
+        <defs>
+          <linearGradient id="paper" x2="1" y2="1">
+            <stop stop-color="#fcfaf1"/><stop offset="1" stop-color="#aaa9a2"/>
+          </linearGradient>
+        </defs>
+        <g transform="matrix(.88 .45 -.64 .64 150 14)">
+          { [20, 13, 6].map((y,i) => <rect x="0" y={y} width="132" height="180" stroke="#92918c" fill={['#343438','#585859','#858580'][i]} />) }
+          <path d="M0 0H105L132 27V180H0Z" fill="url(#paper)" stroke="#e8e6dd"/>
+          <path d="M105 0V27H132Z" fill="#979791" stroke="#888884" />
+          <g fill="none" stroke="#2d2d30" stroke-linecap="round">
+            <path d="M16 20l9 7-9 7m14 0h10" stroke-width="4"/>
+            <path d="M16 48H116" stroke-width="1.25"/>
+            {[94,81,98,55,91,98,76,42].map((length, i) => (
+              <path d={`M16 ${62 + i*12 + (i>3 ? 8 : 0)}h${length}`} stroke-width="3.2" pathLength="1" stroke-dasharray="1" data-motion={`draw ${0.08+i*0.13} ${0.4+i*0.13}`} />
+            ))}
+          </g>
+        </g>
+      </svg>
+      <strong>shared prompt</strong>
+    </div>
+    <div class="fork" aria-hidden="true">
+      {['base','signal'].map(layer => (
+        <svg class={layer} viewBox="0 0 100 300" preserveAspectRatio="none" fill="none"
+          data-motion={layer === 'signal' ? 'branch 1.1 2.4' : undefined}>
+          <path class="wide" d="M0 150H98M35 150V62Q35 50 47 50H98M35 150V238Q35 250 47 250H98"/>
+          <path class="narrow" d="M105 -31H65Q35 -31 35 -22V240Q35 250 65 250H98M35 50H98M35 150H98"/>
+        </svg>
+      ))}
+    </div>
+    {examples.map(({pair, output}, i) => (
+      <div class="lane" style={{gridRow: i+1}}>
+        <div class="setup">
+          <svg viewBox="0 0 150 122" aria-hidden="true" fill="none" stroke-linejoin="round">
+            <path d="M6 81l69 33 69-33v-6H6z" fill="#39393c" stroke="#91918e"/>
+            <path d="M6 75l69-33 69 33-69 33z" fill="#242428" stroke="#c3c2bc"/>
+            <g transform="matrix(.69 .33 -.69 .33 75 42)" stroke="#898986">
+              {[0,90,180,270].map(deg => (
+                <g transform={`rotate(${deg} 50 50)`}>
+                  {pins.map((x,j) => <path d={`M${x} 22v-9l${j<4?-6:6} -6v-5`}/>)}
+                  <path d="M42 22v-9l-6-6v-5" stroke="white" stroke-width="4" data-motion={`highlight ${1.9+i*.2} ${3.9+i*.2}`}/>
+                </g>
+              ))}
+            </g>
+            <g data-motion={`lift ${1.7+i*.2} ${2.55+i*.2}`}>
+              <path d="M28 68l47 22 47-22v7L75 97 28 75z" fill="#161619" stroke="#c9c8c2"/>
+              <path d="M28 68l47-22 47 22-47 22z" fill="#777775" stroke="#dddcd5"/>
+              {pins.map(x => (
+                <path d={`M${28+x*.45} ${69+x*.21}v6l-3 2m${100-.9*x} -8v6l3 2`} stroke="#eeede6" stroke-width="2"/>
+              ))}
+            </g>
+            <g data-motion={`lift ${2.45+i*.2} ${3.25+i*.2}`}>
+              <g transform="matrix(1 .36 0 1 39 4)">
+                <rect x="3" y="-2" width="72" height="48" rx="4" fill="#81817d" stroke="#c3c2bc"/>
+                <rect width="72" height="48" rx="4" fill="#2b2b30" stroke="#efeee6" stroke-width="1.5"/>
+                <path d="M0 10h72" stroke="#a9a9a6"/>
+                {[6,11,16].map(x => <circle cx={x} cy="5" r="1.3" fill="#cecdc4"/>)}
+                {[49,34,45].map((len,j) => (
+                  <path d={`M9 ${20+j*9}h${len}`} stroke="#e9e7df" stroke-width="2.6" pathLength="1" stroke-dasharray="1" data-motion={`draw ${3+j*.17+i*.2} ${3.4+j*.17+i*.2}`}/>
+                ))}
+              </g>
+            </g>
+          </svg>
+          <strong>{pair}</strong>
+        </div>
+        <div class="arrow" aria-hidden="true">
+          <div data-motion={`reveal ${3.6+i*.2} ${4.5+i*.2}`}></div>
+        </div>
+        <div class="artifact">
+          <Output number={output} />
+          <strong>output {output}</strong>
+        </div>
+      </div>
+    ))}
+  </div>
+  <p>the harness is the app that gives the model its tools. runs 1 and 2 share a harness. runs 1 and 3 share a model.</p>
+</Figure>
+
+<style>
+  .sequence { display: grid; grid-template-columns: 19% 13% 1fr; grid-template-rows: repeat(3, clamp(108px, 9vw, 130px)); align-items: center; margin: var(--s4) 0; }
+  .prompt-sheet, .fork { grid-row: 1 / 4; }
+  .prompt-sheet { text-align: center; }
+  .drawing { display: block; width: 100%; margin-bottom: var(--s2); }
+  .fork { position: relative; height: 100%; --origin: inset(50% 100% 50% 0); }
+  .fork svg { position: absolute; width: 100%; height: 100%; stroke: #626265; overflow: visible; }
+  .fork path { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
+  .fork .signal { stroke: #d6d5ce; }
+  .arrow { height: 1.5px; background: #626265; }
+  .arrow div { height: 100%; background: #d6d5ce; }
+  .narrow { display: none; }
+  .lane { display: grid; grid-column: 3; grid-template-columns: 46% 18% 36%; align-items: center; }
+  .setup, .artifact { display: flex; align-items: center; justify-content: center; gap: var(--s3); position: relative; }
+  .setup::before, .artifact::before { content: ''; position: absolute; top: 50%; left: -2px; width: 8px; height: 8px; border: solid #d6d5ce; border-width: 1.5px 1.5px 0 0; transform: translate(-100%,-50%) rotate(45deg); }
+  .setup svg, .artifact :global(svg) { width: clamp(80px, 9vw, 124px); }
+  strong { font: 550 clamp(15px, 1.3vw, 18px)/1.35 var(--font); letter-spacing: -.02em; }
+  p { text-align: center; font-size: 15px; color: var(--text-2); text-wrap: balance; }
+  @media (max-width: 1140px) {
+    .setup, .artifact { flex-direction: column; gap: 0; }
+    .setup svg, .artifact :global(svg) { width: 96px; }
+  }
+  @media (max-width: 760px) {
+    .sequence { grid-template-columns: 12% 1fr; grid-template-rows: repeat(3, 120px); margin-top: 100px; position: relative; }
+    .prompt-sheet { position: absolute; bottom: 100%; left: 12%; display: flex; gap: var(--s2); align-items: center; }
+    .drawing { width: 100px; margin: 0; }
+    .fork { grid-column: 1; --origin: inset(-48px 0 110% 0); }
+    .wide { display: none; }
+    .narrow { display: block; }
+    .lane { grid-column: 2; grid-template-columns: 53% 12% 35%; }
+    strong { font-size: 14px; }
+    p { font-size: 14px; text-align: left; }
+  }
+  @media (max-width: 450px) {
+    .sequence { grid-template-columns: 9% 1fr; }
+    .prompt-sheet { left: 9%; }
+    .setup svg, .artifact :global(svg) { width: min(100%, 84px); }
+    strong { font-size: clamp(12px, 3.4vw, 14px); text-align: center; }
+  }
+</style>

@@ -23,8 +23,7 @@ const view = all.find((v) => v.entry.id === c.id)!;
 const scored = view.runs.filter(isScored);
 const lead = run.place === 1 && scored.length > 1;
 
-const visual = d.artifacts.filter((a) => ['game', 'video', 'youtube', 'image'].includes(a.type));
-const [hero, ...restVisual] = visual;
+const [hero, ...restVisual] = run.visuals;
 const game = d.artifacts.find((a) => a.type === 'game');
 const youtube = d.artifacts.find((a) => a.type === 'youtube');
 const files = d.artifacts.filter((a) => ['repo', 'link', 'model3d'].includes(a.type));
@@ -59,7 +58,7 @@ const metaLine = [
   .filter(Boolean)
   .join(' · ');
 ---
-<Base title={`${name}, ${view.label}`} description={d.verdict ?? `${name} on ${c.data.title}`} back={{ href: url('/'), label: 'all scores' }}>
+<Base title={`${name}, ${view.label}`} description={d.verdict ?? `${name} on ${c.data.title}`} back={{ href: view.href, label: view.label + ' rankings' }}>
   <section class="detail">
     <div>
       {hero ? <Media a={hero} title={name} /> : <div class="media"><span class="empty">no picture for this one</span></div>}
@@ -69,14 +68,14 @@ const metaLine = [
       <h1 class="who">{model.data.name} <span class="h">{harness.data.name}</span></h1>
       <p class="test">
         <a href={view.href}>{c.data.title}</a>
-        <span>· {run.place ? `${ordinal(run.place)} of ${scored.length}` : 'awaiting score'}</span>
+        {run.place && <span> · {ordinal(run.place)} of {scored.length}</span>}
       </p>
       {run.total != null ? (
         <p class:list={['score', { lead }]}>{fmt(run.total)}<small>/{MAX}</small></p>
       ) : (
-        <p class="score-pending"><span>not scored yet</span><small>scores are 0-{MAX}, mine</small></p>
+        <p class="meta">awaiting score</p>
       )}
-      {d.verdict ? <p class="summary">{d.verdict}</p> : run.total == null && <p class="summary">i haven't scored this one yet. everything it made is here, plus the exact prompt and setup below.</p>}
+      {d.verdict && <p class="summary">{d.verdict}</p>}
       <p class="meta">{metaLine}</p>
       <div class="actions">
         <a class="action quiet" href="#setup">see the prompt <span>↓</span></a>
@@ -109,7 +108,7 @@ const metaLine = [
       <h2 class="h2">the prompt</h2>
       <div class="prompt">
         <div class="label">
-          <span class="meta">{d.prompt ? 'what this run got, verbatim' : 'every run of this test gets exactly this'}</span>
+          <span class="meta">{d.prompt ? 'what this run got, verbatim' : 'task prompt, verbatim'}</span>
           <button class="copy" type="button" data-copy={run.prompt}>copy</button>
         </div>
         <pre>{run.prompt}</pre>
@@ -172,7 +171,7 @@ const metaLine = [
           <p class="nonudge">no full token breakdown recorded for this run.</p>
         </>
       )}
-      <p class="meta" style="margin-top: 16px"><a href={view.href}>test details and rubric →</a></p>
+      <p class="meta" style="margin-top: 16px"><a href={view.href + '#brief'}>task prompt and rubric →</a></p>
     </div>
   </section>
 

@@ -30,9 +30,17 @@ const challenges = defineCollection({
   loader: glob({ pattern: '*.{md,mdx}', base: './src/content/challenges' }),
   schema: z.object({
     title: z.string(),
-    // short label for the scoreboard's test selector; falls back to title
+    // Short task label for the homepage and rankings selector.
     short: z.string().optional(),
     summary: z.string(),
+    // Optional homepage artwork. Center and visible width are percentages of the source.
+    teaser: z.string().optional(),
+    artwork: z.object({
+      src: z.string(),
+      x: z.number().min(0).max(100),
+      y: z.number().min(0).max(100),
+      width: z.number().positive().max(100),
+    }).optional(),
     category: z.enum(CATEGORIES),
     status: z.enum(STATUSES),
     date: z.coerce.date(),

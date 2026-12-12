@@ -1,5 +1,6 @@
 import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { mean, total } from './scores';
+import { usageCost, usageErrors } from './usage';
 import { url } from './url';
 
 export type Challenge = CollectionEntry<'challenges'>;
@@ -29,6 +30,8 @@ export interface RunView {
   prompt: string;
   /** human messages after the first prompt */
   nudgeCount: number;
+  /** $ at list prices: computed from stats.usage, else the legacy stats.costUsd, else null */
+  cost: number | null;
   /** jordi's verdict line, else his per-criterion scores, else null if unscored */
   summary: string | null;
   href: string;
@@ -125,6 +128,13 @@ async function build(): Promise<ChallengeView[]> {
         );
       }
 
+      const st = r.data.stats;
+      if (st.usage) {
+        for (const e of usageErrors(st.usage)) errors.push(`${where}: ${e}`);
+        if (st.costUsd != null) errors.push(`${where}: cost is computed from stats.usage, so drop stats.costUsd`);
+        if (st.outputTokens != null) errors.push(`${where}: output tokens live in stats.usage.output, so drop stats.outputTokens`);
+      }
+
       const model = await getEntry(r.data.model);
       const harness = await getEntry(r.data.harness);
       if (!model) errors.push(`${where}: unknown model "${r.data.model.id}" (add it to src/content/models.yaml)`);
@@ -139,7 +149,8 @@ async function build(): Promise<ChallengeView[]> {
         harness,
         total: scores ? total(scores, keys) : null,
         prompt: (r.data.prompt ?? c.data.prompt).trim(),
-        nudgeCount: r.data.stats.interventions ?? r.data.nudges.length,
+        nudgeCount: st.interventions ?? r.data.nudges.length,
+        cost: st.usage ? usageCost(st.usage) : (st.costUsd ?? null),
         summary:
           r.data.verdict ??
           (scores ? c.data.rubric.map((k) => `${k.label} ${scores[k.key]}`).join(' · ') : null),

@@ -112,8 +112,18 @@ ${keys.map((k) => `#   ${k}: 0`).join('\n')}
 
 stats:
   minutes: 0
-  # outputTokens: 0
-  # costUsd: 0.00
+  # every billed token class from the run's log, summed over all its api calls
+  # (dedupe responses by id). cost is computed from this, never typed in.
+  usage:
+    calls: 0
+    input: 0          # uncached input
+    cacheWrite: 0     # leave 0 if the provider doesn't charge for writes
+    cacheRead: 0      # a.k.a. cached input
+    output: 0         # reasoning included
+    # reasoning: 0    # the thinking part of output, if the log splits it
+    rates: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }   # $ per million tokens
+    # ratesSource: https://...
+    # note: what isn't counted, e.g. subagents or an unlogged compaction
 artifacts: []
   # - type: video
   #   src: /media/${challenge}/${slug}/run.mp4

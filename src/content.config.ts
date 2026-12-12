@@ -62,6 +62,31 @@ const artifact = z.discriminatedUnion('type', [
   z.object({ type: z.literal('model3d'), src: z.string(), caption: z.string().optional() }),
 ]);
 
+const tokens = z.number().int().nonnegative();
+const usd = z.number().nonnegative();
+
+// Every token class the run was billed for, summed across all its API calls.
+const usage = z.object({
+  // API requests / model responses in the run
+  calls: tokens.optional(),
+  // uncached input tokens
+  input: tokens,
+  // tokens written to the prompt cache
+  cacheWrite: tokens.default(0),
+  // tokens read back from the cache (a.k.a. cached input)
+  cacheRead: tokens.default(0),
+  // all output tokens, reasoning included
+  output: tokens,
+  // the reasoning / thinking part of output, if the log splits it out
+  reasoning: tokens.optional(),
+  // $ per million tokens, the list prices the cost is computed at
+  rates: z.object({ input: usd, cacheWrite: usd.optional(), cacheRead: usd.optional(), output: usd }),
+  // where the rates came from
+  ratesSource: z.url().optional(),
+  // what's left out or approximated, e.g. a subagent or an unlogged compaction
+  note: z.string().optional(),
+});
+
 const runs = defineCollection({
   // src/content/runs/<challenge>/<model>--<harness>.md
   loader: glob({
@@ -98,9 +123,12 @@ const runs = defineCollection({
     stats: z
       .object({
         minutes: z.number().nonnegative().optional(),
-        costUsd: z.number().nonnegative().optional(),
-        tokens: z.number().int().nonnegative().optional(),
         interventions: z.number().int().nonnegative().optional(),
+        // The full token breakdown from the run's log. Record it for every run;
+        // the cost is computed from it (src/lib/usage.ts), never stored.
+        usage: usage.optional(),
+        // Only for older runs whose log is gone. Not allowed alongside usage.
+        costUsd: z.number().nonnegative().optional(),
         outputTokens: z.number().int().nonnegative().optional(),
       })
       .default({}),

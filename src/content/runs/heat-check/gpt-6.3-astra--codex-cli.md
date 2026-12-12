@@ -18,10 +18,16 @@ nudges: []
 
 stats:
   minutes: 37
-  costUsd: 2.89
-  outputTokens: 32812
-  tokens: 2750684
   interventions: 0
+  usage:
+    calls: 53
+    input: 64304
+    cacheRead: 2653568
+    output: 32812
+    reasoning: 4008
+    rates: { input: 8, cacheRead: 0.4, output: 40 }
+    ratesSource: https://developers.openai.com/api/docs/models/gpt-6.3-astra
+    note: estimated as the api equivalent from the codex log.
 artifacts:
   - type: game
     src: /play/heat-check/gpt-6.3-astra--codex-cli/index.html
@@ -34,4 +40,3 @@ artifacts:
 - **the run** — 8 seeded courts and 19 commits. court 7 adds a rotating paddle. court 8 throws falling debris, wind reversals and power cuts at you.
 - **self-testing** — codex cleared all 8 courts with automated shots in a sandboxed chrome iframe. it tested a loss, emulated touch, checked the preview against live shots and raised the targets after the first simulated wins came in too fast. the audio mix and physical phones went untested.
 - **time** — 37 min 24 sec from the prompt to the final report, including testing and opening the game pr. the later merges and gallery work are excluded.
-- **cost** — $2.89 at [standard api rates](https://developers.openai.com/api/docs/models/gpt-6.3-astra). the 53 model responses used 64,304 uncached input tokens ($8 per million), 2,653,568 cached input tokens ($0.40 per million) and 32,812 output tokens ($40 per million). the output count includes 4,008 reasoning tokens. this estimates the api equivalent from the codex log.

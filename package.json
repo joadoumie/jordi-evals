@@ -8,7 +8,10 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "new": "node scripts/new.mjs"
+    "new": "node scripts/new.mjs",
+    "worktree": "node scripts/wt.mjs new",
+    "try": "node scripts/wt.mjs try",
+    "try:clean": "node scripts/wt.mjs clean"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",

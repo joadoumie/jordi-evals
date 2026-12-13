@@ -15,7 +15,17 @@ npm run dev      # http://localhost:4321/jordi-evals/
 npm run build    # astro check + static build into dist/
 ```
 
-pushing to `main` deploys via `.github/workflows/deploy.yml`.
+pushing to `main` deploys via `.github/workflows/deploy.yml`. every pr gets the same build as a check.
+
+## check on the agents
+
+```sh
+npm run try                  # every agent worktree + open pr, and the pages each one touches
+npm run try <branch|pr#|bit> # serve it on a free port, open the page it changed
+npm run try:clean            # drop worktrees whose pr merged
+```
+
+agents start with `npm run worktree <branch>` and never work in the main checkout. rules in [AGENTS.md](AGENTS.md).
 
 ## add an eval
 

@@ -9,4 +9,6 @@ export default defineConfig({
   site: 'https://joadoumie.github.io',
   base: '/jordi-evals',
   integrations: [react(), mdx()],
+  // agent worktrees live inside the main checkout (see AGENTS.md). keep the dev server out of them.
+  vite: { server: { watch: { ignored: ['**/.worktrees/**', '**/.claude/worktrees/**'] } } },
 });

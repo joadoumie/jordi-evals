@@ -1479,6 +1479,7 @@
     bossDefeatTimer: 0,
     advancePending: false,
     advanceTimer: 0,
+    commitAdvancesCourt: false,
 
     // Title attract mode
     attractTimer: 0,
@@ -2609,7 +2610,7 @@
     game.shotInFlight = false;
     game.shotSettledTimer = 0;
 
-    if (game.advancePending) return; // Waiting for court clear transition
+    if (game.advancePending || game.courtScore >= game.courtTarget || game.transition.dir === 1) return; // Waiting for court clear transition
 
     if (game.shotScoredCount === 0) {
       // It's a MISS!
@@ -2659,14 +2660,15 @@
       if (hasCommit('git_revert') && !game.revertUsed) {
         game.revertOffer = { timer: 2.8, snapshot };
       }
-
-      // Check run over (wait for revert offer if available!)
-      if (game.ballsLeft <= 0 && !game.revertOffer) {
-        triggerGameOver();
-        return;
-      }
     } else {
       game.coldStartAvailable = false;
+    }
+
+    // Check run over regardless of whether the final ball scored or missed
+    // (wait for git revert offer if available, and never game-over if court was cleared)
+    if (!game.advancePending && game.ballsLeft <= 0 && !game.revertOffer) {
+      triggerGameOver();
+      return;
     }
 
     // Move to next shooting spot
@@ -2736,7 +2738,7 @@
   // RUN & SCREEN TRANSITIONS
   // =========================================================================
   function transitionTo(onMid) {
-    game.transition = { alpha: 0, dir: 1, onMid };
+    game.transition = { alpha: Math.max(0, game.transition.alpha), dir: 1, onMid };
   }
 
   function startNewRun(seedStr) {
@@ -2758,6 +2760,8 @@
     game.commitFlash = {};
     game.logLines = [];
     game.paused = false;
+    game.advancePending = false;
+    game.commitAdvancesCourt = false;
     game.crowd.rebuild(game.seed);
 
     transitionTo(() => {
@@ -2801,6 +2805,7 @@
     game.popups = [];
     game.shotInFlight = false;
     game.advancePending = false;
+    game.commitAdvancesCourt = false;
     game.slowMoTimer = 0;
     game.timeScale = 1;
     game.zoom = 1;
@@ -2820,9 +2825,17 @@
     }
   }
 
-  function openCommitPicker() {
+  function openCommitPicker(forAdvance = false) {
     const rng = createRNG(`${game.seed}:commits:${game.courtIndex}:${game.ownedCommits.length}`);
     const pool = COMMITS.filter(c => !hasCommit(c.id));
+    if (pool.length === 0) {
+      if (forAdvance) {
+        loadCourt(game.courtIndex + 1);
+      } else {
+        game.screen = 'playing';
+      }
+      return;
+    }
     // Deterministic Fisher-Yates
     const arr = pool.slice();
     for (let i = arr.length - 1; i > 0; i--) {
@@ -2831,6 +2844,7 @@
     }
     game.commitOffers = arr.slice(0, 3);
     game.selectedCommitHover = -1;
+    game.commitAdvancesCourt = !!forAdvance;
     game.screen = 'commit';
     game.drag.active = false;
     positionSeedInput();
@@ -2844,9 +2858,9 @@
       flashCommit(c.id);
     }
     audio.playUiClick();
-    // If opened via debug 'c' mid-court, return to current court unless advancing
-    if (game.advancePending) {
-      game.advancePending = false;
+    // If opened after clearing a court, advance to next court; if opened via debug 'c', resume current court
+    if (game.commitAdvancesCourt) {
+      game.commitAdvancesCourt = false;
       transitionTo(() => loadCourt(game.courtIndex + 1));
     } else {
       // Refresh hoop span if sudo picked via debug
@@ -3302,11 +3316,11 @@
     if (game.advancePending) {
       game.advanceTimer -= rawDt;
       if (game.advanceTimer <= 0) {
+        game.advancePending = false;
         if (game.courtIndex >= COURT_SPECS.length - 1) {
-          game.advancePending = false;
           transitionTo(() => triggerVictory());
         } else {
-          transitionTo(() => openCommitPicker());
+          transitionTo(() => openCommitPicker(true));
         }
         return;
       }
@@ -3575,7 +3589,7 @@
         drawBasketball(b.x, b.y, b.r, b.angle, b.squashX, b.squashY, b.squashAngle, h);
       }
     }
-    if (game.screen === 'playing' && !game.shotInFlight && !game.advancePending) {
+    if (game.screen === 'playing' && !game.shotInFlight && !game.advancePending && game.courtScore < game.courtTarget && game.ballsLeft > 0) {
       const pullOff = getDragBallOffset();
       drawBasketball(game.spot.x + pullOff.x, game.spot.y + pullOff.y, BALL_R, game.time * 0.4, 1, 1, 0, h);
     }
@@ -4712,7 +4726,7 @@
     ctx.textBaseline = 'middle';
     ctx.font = `14px ${FONT_MONO}`;
     ctx.fillStyle = C.gold;
-    const commitSub = game.advancePending
+    const commitSub = game.commitAdvancesCourt
       ? `> git cherry-pick  (court 0${game.courtIndex + 1} cleared)`
       : `> git cherry-pick  (debug picker)`;
     ctx.fillText(commitSub, cx, 168);
@@ -5114,7 +5128,7 @@
       return;
     }
 
-    if (game.advancePending) return;
+    if (game.advancePending || game.courtScore >= game.courtTarget || game.transition.dir === 1) return;
 
     // Dismiss revert offer if player starts aiming next ball (if balls remain)
     if (game.revertOffer && game.ballsLeft > 0) {

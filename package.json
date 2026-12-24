@@ -9,6 +9,7 @@
     "preview": "astro preview",
     "check": "astro check",
     "new": "node scripts/new.mjs",
+    "kit": "node scripts/kit.mjs",
     "worktree": "node scripts/wt.mjs new",
     "try": "node scripts/wt.mjs try",
     "try:clean": "node scripts/wt.mjs clean"

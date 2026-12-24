@@ -1,0 +1,45 @@
+name: Kit
+
+# starter kits run on windows laptops, so prove them on windows. runners have no gpu:
+# doctor is expected to complain about that, and only that.
+on:
+  push:
+    paths: ['kits/**', 'scripts/kit.mjs', '.github/workflows/kit.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  keep-the-light:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: copy the kit, set it up, run doctor
+        run: |
+          npm run kit keep-the-light "$env:RUNNER_TEMP\smoke run"
+          $m = Get-Content "$env:RUNNER_TEMP\smoke run\machine.json" | ConvertFrom-Json
+          if (-not $m.cycles.cpuSeconds) { throw 'blender did not render' }
+          if (-not $m.browser.renderer) { throw 'the test page did not run' }
+          $global:LASTEXITCODE = 0
+      - name: build, render, pack and shoot a throwaway scene
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-Location "$env:RUNNER_TEMP\smoke run"
+          New-Item -ItemType Directory src | Out-Null
+          Copy-Item "$env:GITHUB_WORKSPACE\kits\keep-the-light\smoke\*" src
+          node kit.mjs blender src/build.py
+          node kit.mjs render dist/world.glb --clay --only "Lens*" --samples 4 --size 320x240
+          node kit.mjs pack
+          node kit.mjs shoot --steps "1 shot:a 2 shot:b"
+          node kit.mjs fps --views 1
+          foreach ($f in 'shots/world-Lens_-clay.png', 'shots/sheet.png') { if (-not (Test-Path $f)) { throw "missing $f" } }

@@ -41,6 +41,13 @@ cd <the path it prints>     # every command from here on runs in there
 - A run without `scores` is shown as "awaiting score" and stays off the rankings.
 - **Never invent results for a real model or harness.** Scores and verdicts come from Jordi. Notes can describe what a run made, but opinions are his.
 
+## Starter kits
+
+- A challenge that needs tools or art has a kit in `kits/<challenge>/`. Only `files/` is given to the model under test. Whatever makes or tests those files sits next to it.
+- `npm run kit <challenge> <new folder>` copies the kit out of the repo, installs it and runs its checks. The run happens in that folder, never in this repo.
+- Once a challenge has a run, its kit and prompt are frozen: a change makes the runs incomparable. Put `kit.json` and `machine.json` from the run folder in the run's `startingPoint`.
+- The `Kit` workflow tests kits on Windows.
+
 ## Media
 
 - Videos: `public/media/<challenge>/<run>/`, h264 mp4, ≤1080p, aim for ≤15 MB, plus a jpg poster. Anything bigger goes on YouTube (`type: youtube`).

@@ -1,0 +1,4 @@
+.venv/
+.kit/
+node_modules/
+shots/

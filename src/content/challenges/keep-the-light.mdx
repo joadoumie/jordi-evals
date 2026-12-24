@@ -1,0 +1,106 @@
+---
+title: keep the light, a lighthouse you can walk through
+short: keep the light
+teaser: model a working lighthouse in blender, then save a ship with it.
+artwork:
+  src: /media/keep-the-light/section.png
+  x: 50
+  y: 42
+  width: 34
+summary: one lighthouse on one rock, modeled from code in headless blender and walkable in the browser. a dimensioned drawing to match, a lamp to light, a ship to save.
+category: blender
+status: planned
+date: 2026-12-24
+tags: [blender, bpy, threejs, 3d-modeling, world, one-shot]
+prompt: |
+  Build "keep the light", a small 3D world that runs in the browser: one lighthouse, on one rock, on one bad night. I want to walk around in it and not want to leave. Where this spec is precise, follow it. Where it's silent, use your own taste and push it further.
+
+  ## deliverable
+  - `dist/index.html`: one self-contained file, 30 MB at most, no network requests. It runs in a 16:9 iframe with `sandbox="allow-scripts"` only: no storage, no pointer lock, no popups.
+  - `dist/world.glb`: the modeled world.
+  - `src/`: the scripts that rebuild both from scratch with one command. Put that command in `BUILD.md`.
+  - 60 fps at 1600x900 on this machine's GPU. WebGL2, no WebGPU requirement.
+
+  ## tools
+  - The kit in this folder has everything: headless Blender through Python (`bpy`), three.js, and `render`, `shoot`, `fps` and `pack` commands. Start with `README.md`.
+  - Model everything solid in Blender with code and export it to GLB. Sky, sea, rain, light beams and particles can be made in three.js.
+  - Make every model, texture and sound yourself, in code. No downloaded assets, no AI model or image generators, no added libraries.
+
+  ## the place
+  - `brief/section.png` is a dimensioned drawing of the tower. Match its proportions, floor heights and openings. 1 unit = 1 meter.
+  - The rock: a weathered sea stack with a landing, steps cut into the stone, and a path to the door. It should look eroded by water, not like a noisy sphere.
+  - The tower, bottom to top: a store room, the keeper's room, the clockwork room, the lantern room, and an outside gallery with a railing.
+  - Inside and outside are the same building. Every window I see outside is there inside, with the real view through it. I can walk from the landing to the gallery without a cut or a teleport.
+  - The keeper's room tells me who lives here without a word of text. At least 12 distinct objects, and one detail I'll only notice the second time.
+  - One living creature, modeled and animated by you, that reacts to me.
+
+  ## three things to model properly
+  I will put the camera right up against these:
+  1. The lens: a Fresnel lens with real stepped prism rings in a brass frame, turning around the lamp.
+  2. The clockwork: a weight, drum, gear train and governor that turn the lens. Gear teeth mesh, speeds follow the tooth counts, and nothing passes through anything else.
+  3. The keeper's chair, with a coat thrown over it. The cloth has to look like cloth.
+
+  ## the night
+  - It starts at dusk with the light out. A ship is on its way in.
+  - To light the lamp I fetch oil from the store room, fill the lamp, wind the clockwork and light it. Any sensible order works, and the world remembers what I've done.
+  - Light it in time and the beam sweeps the sea, finds the ship, and it turns away safely. Fail and it hits the rocks. Both endings play out in the world, not on a text screen.
+  - The weather builds from calm to storm over about 6 minutes. A first-timer should make it with a minute to spare.
+  - After either ending I can stay and explore, or restart.
+
+  ## look
+  - Stylized realism: believable shapes and materials, clearly art directed. Not low-poly by default, not photoreal by accident.
+  - Cold blue outside, warm lamplight inside. The lit beam is the brightest thing in the world.
+  - Bevel edges that would catch light. Wear goes where hands, feet, salt and rain would put it.
+  - Synthesized sound: sea, wind that changes when I step inside, clockwork ticking at its real speed, footsteps by surface.
+
+  ## controls
+  - WASD or arrows to walk, drag to look, `e` or click to use. Touch works too. I can't fall through the world or get stuck.
+  - `1` to `6` jump to fixed views: 1 the whole rock from the sea, 2 the front door, 3 the keeper's room, 4 the clockwork, 5 the lens, 6 the view from the gallery.
+  - `c` toggles a clay view: plain grey material and neutral light on everything. `x` toggles wireframe. `t` skips the night forward 30 seconds. `r` restarts.
+  - The backtick key shows fps, triangles, draw calls and the state of the night.
+
+  ## how to work
+  - Don't ask me questions. Make the calls yourself and finish it.
+  - Look at your work constantly. Render each model from several angles before it goes in the world, then check it in the browser. Look for floating parts, intersections, wrong scale, flipped faces and stretched textures, and fix the geometry instead of hiding it.
+  - Walk the whole route and play both endings in the final packed file.
+  - Keep iterating until you'd be proud to put your name on it.
+  - When you're done, tell me briefly what you built, what you verified and how, and anything that's weak, broken or untested.
+rubric:
+  - key: modeling
+    label: modeling
+    desc: the lens, clockwork, chair and rock in clay view, where lighting can't hide anything.
+  - key: looks
+    label: looks
+    desc: materials, light and composition. would i screenshot it?
+  - key: place
+    label: place
+    desc: does someone live here? do inside, outside and the drawing agree?
+  - key: night
+    label: night
+    desc: oil, lamp, clockwork, ship. does the whole chain work, with both endings?
+  - key: solid
+    label: solid
+    desc: scale, collisions, fps, soft locks. does the closing report match reality?
+---
+
+import { url as asset } from '../../lib/url';
+
+the drawing is the only art anyone gets. everything else is made from code.
+
+<a href={asset('/media/keep-the-light/section.png')}><img src={asset('/media/keep-the-light/section.png')} alt="dimensioned drawing of the lighthouse: south elevation, section and four floor plans" style="width:100%;height:auto" /></a>
+
+## setup
+
+- every run happens on the same laptop: a framework 16 on windows, one run at a time.
+- `npm run kit keep-the-light <new folder>` copies the starter kit out of this repo, so nobody reads the rubric or someone else's lighthouse. then `doctor` checks that blender and the browser are really on the gpu.
+- same kit for everyone: blender 5.3.1 as a python module, three.js, and commands to render, screenshot, measure and pack.
+- one prompt. if a run stalls or stops early, the only nudge is `keep going`, and it gets recorded. no time or cost cap, both get published.
+- `dist/index.html` gets copied to `public/play/keep-the-light/<run>/`, and `world.glb` next to it.
+
+## scoring pass
+
+- one blind night, no shortcuts. do i work out the lamp on my own?
+- a second night doing nothing, to watch the ship go down.
+- views 1 to 6, lit and then in clay. same six screenshots for every run.
+- nose against the lens, the gears and the coat.
+- walk landing to gallery, count the windows from both sides, check the drawing.

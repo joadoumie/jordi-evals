@@ -37,6 +37,7 @@ npm run new run pong-in-one-file claude-opus-5-5 claude-code
 - **challenge** = one prompt + a 3-5 criterion rubric (`src/content/challenges/<slug>.mdx`)
 - **run** = one model × harness attempt, scored 0-10 per rubric key (`src/content/runs/<challenge>/<model>--<harness>.md`)
 - models and harnesses are registered in `src/content/models.yaml` and `src/content/harnesses.yaml`
+- some challenges have a starter kit in `kits/`. `npm run kit <challenge> <new folder>` sets one up outside this repo
 - media → `public/media/<challenge>/<run>/`, playable builds → `public/play/<challenge>/<run>/index.html`
 
 the build fails if a run's score keys don't match its challenge's rubric, or if its filename doesn't match its model/harness.

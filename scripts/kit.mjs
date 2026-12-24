@@ -1,39 +1,143 @@
 #!/usr/bin/env node
-// Start a run from a challenge's starter kit, in its own folder outside this repo.
-//   npm run kit <challenge> <new folder>
+// Runs for challenges that have a starter kit. One clone of this repo is enough.
+//   npm run kit <challenge> <model> <harness>          a private folder, ready to go, prompt on the clipboard
+//   npm run kit collect <challenge> <model> <harness>  bring the finished build back as a run
+import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const [slug, target] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const collecting = args[0] === 'collect';
+const [slug, model, harness] = collecting ? args.slice(1) : args;
 const die = (msg) => {
   console.error(`✗ ${msg}`);
   process.exit(1);
 };
 
 const kits = readdirSync(join(root, 'kits'));
-if (!slug || !target) die(`usage: npm run kit <${kits.join(' | ')}> <new folder>`);
+if (!slug || !model || !harness) die(`usage: npm run kit [collect] <${kits.join(' | ')}> <model> <harness>`);
 if (!kits.includes(slug)) die(`no kit called ${slug}. there is: ${kits.join(', ')}`);
-const dest = resolve(process.env.INIT_CWD ?? '.', target);
-if (existsSync(dest) && readdirSync(dest).length) die(`${dest} isn't empty`);
-mkdirSync(dest, { recursive: true });
-// An agent inside this repo would read AGENTS.md, the rubric and everyone else's runs.
-const rel = relative(realpathSync(root), realpathSync(dest));
-if (!rel.startsWith('..') && !isAbsolute(rel)) die('pick a folder outside this repo');
-
-const skip = new Set(['.venv', '.kit', 'node_modules', 'shots', '__pycache__', 'machine.json']);
-cpSync(join(root, 'kits', slug, 'files'), dest, { recursive: true, filter: (src) => !skip.has(src.split(/[\\/]/).pop()) });
-const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-const dirty = git('status', '--porcelain', '--', `kits/${slug}`) ? '-dirty' : '';
-writeFileSync(join(dest, 'kit.json'), JSON.stringify({ kit: slug, version: git('log', '-1', '--format=%h', '--', `kits/${slug}`) + dirty, created: new Date().toISOString() }, null, 2) + '\n');
-spawnSync('git', ['init', '-q'], { cwd: dest }); // some harnesses refuse to work outside a git repo
-console.log(`✓ copied the kit to ${dest}`);
-
-for (const step of ['setup', 'doctor']) {
-  console.log(`\n${step}:`);
-  const { status } = spawnSync(process.execPath, [join(dest, 'kit.mjs'), step], { cwd: dest, stdio: 'inherit' });
-  if (status !== 0) die(`${step} found a problem. fix it, then rerun it from the new folder: node kit.mjs ${step}`);
+for (const [kind, id] of [['models', model], ['harnesses', harness]]) {
+  const known = [...readFileSync(join(root, `src/content/${kind}.yaml`), 'utf8').matchAll(/^([a-z0-9][a-z0-9.-]*):\s*$/gm)].map((m) => m[1]);
+  if (!known.includes(id)) die(`"${id}" isn't in src/content/${kind}.yaml. known: ${known.join(', ')}`);
 }
-console.log(`\n✓ ready. open your harness in ${dest} and paste the prompt.`);
+
+// The folder name says nothing about whose run it is, and `ls ..` from inside shows only
+// itself. That hides runs from each other. It doesn't lock them: same user, same disk.
+const pair = `${model}--${harness}`;
+const id = createHash('sha256').update(`${slug}/${pair}`).digest('hex').slice(0, 10);
+const runs = resolve(process.env.KIT_RUNS ?? join(homedir(), 'kit-runs'));
+const dir = join(runs, id, slug);
+
+if (collecting) collect();
+else start();
+
+function start() {
+  if (existsSync(join(dir, 'dist/index.html'))) die(`${pair} already has a build in ${dir}\n  bring it back: npm run kit collect ${slug} ${pair.replace('--', ' ')}`);
+  if (existsSync(join(dir, 'kit.json'))) console.log(`✓ picking up the folder from last time: ${dir}`);
+  else {
+    mkdirSync(dir, { recursive: true });
+    // An agent inside this repo would read AGENTS.md, the rubric and everyone else's runs.
+    const rel = relative(realpathSync(root), realpathSync(dir));
+    if (!rel.startsWith('..') && !isAbsolute(rel)) die('KIT_RUNS has to be outside this repo');
+    const skip = new Set(['.venv', '.kit', 'node_modules', 'shots', '__pycache__', 'machine.json']);
+    cpSync(join(root, 'kits', slug, 'files'), dir, { recursive: true, filter: (src) => !skip.has(src.split(/[\\/]/).pop()) });
+    const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
+    const dirty = git('status', '--porcelain', '--', `kits/${slug}`) ? '-dirty' : '';
+    const version = git('log', '-1', '--format=%h', '--', `kits/${slug}`) + dirty;
+    spawnSync('git', ['init', '-q'], { cwd: dir }); // some harnesses refuse to work outside a git repo
+    writeFileSync(join(dir, 'kit.json'), JSON.stringify({ kit: slug, version, created: new Date().toISOString() }, null, 2) + '\n');
+    console.log(`✓ new folder: ${dir}`);
+  }
+
+  for (const step of ['setup', 'doctor']) {
+    console.log(`\n${step}:`);
+    const { status } = spawnSync(process.execPath, [join(dir, 'kit.mjs'), step], { cwd: dir, stdio: 'inherit' });
+    if (status !== 0 && !(step === 'doctor' && process.env.KIT_ALLOW_PROBLEMS)) die(`${step} found a problem. fix it and run the same command again.`);
+  }
+
+  // Instructions the harness would add on its own, which other harnesses won't get.
+  const personal = { 'claude-code': ['.claude/CLAUDE.md'], 'codex-cli': ['.codex/AGENTS.md'], antigravity: ['.gemini/GEMINI.md'] };
+  const extra = [...(personal[harness] ?? []), 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md'].map((f) => join(homedir(), f)).filter((f) => existsSync(f) && statSync(f).size);
+  if (extra.length) console.log(`\n! this harness may also read your personal instructions. move them away for the run:\n  ${extra.join('\n  ')}`);
+
+  const copied = copy(prompt());
+  console.log(`\n✓ ready. ${copied ? 'the prompt is on your clipboard.' : `copy the prompt from the ${slug} page.`}
+
+  1. open ${harness} in this folder, with ${model} picked:
+     ${dir}
+  2. paste, send, and leave it alone.
+  3. when it's done: npm run kit collect ${slug} ${model} ${harness}`);
+}
+
+function prompt() {
+  const lines = readFileSync(join(root, 'src/content/challenges', `${slug}.mdx`), 'utf8').split(/\r?\n/);
+  const from = lines.indexOf('prompt: |') + 1;
+  if (!from) die(`no "prompt: |" block in ${slug}.mdx`);
+  const length = lines.slice(from).findIndex((l) => l && !l.startsWith('  '));
+  return lines.slice(from, from + length).map((l) => l.slice(2)).join('\n').trim();
+}
+
+function copy(text) {
+  const [bin, ...flags] =
+    process.platform === 'win32'
+      ? ['powershell', '-NoProfile', '-Command', '[Console]::InputEncoding = [Text.UTF8Encoding]::new($false); Set-Clipboard -Value ([Console]::In.ReadToEnd())']
+      : process.platform === 'darwin'
+        ? ['pbcopy']
+        : ['wl-copy'];
+  return spawnSync(bin, flags, { input: text, stdio: ['pipe', 'ignore', 'ignore'] }).status === 0;
+}
+
+function collect() {
+  const entry = join(root, 'src/content/runs', slug, `${pair}.md`);
+  if (!existsSync(join(dir, 'kit.json'))) die(`no run for ${pair}. it would be in ${dir}`);
+  if (existsSync(entry)) die(`${relative(root, entry)} already exists`);
+  for (const f of ['dist/index.html', 'dist/world.glb']) if (!existsSync(join(dir, f))) die(`the run didn't leave a ${f}`);
+
+  // The same six views for every run, lit and in clay, plus the thumbnail.
+  const shots = join(dir, 'shots', 'collect');
+  for (const [name, flags] of [['lit', []], ['clay', ['--clay']]]) {
+    console.log(`\n${name} views:`);
+    const { status } = spawnSync(process.execPath, [join(dir, 'kit.mjs'), 'shoot', ...flags, '--out', join(shots, name)], { cwd: dir, stdio: 'inherit' });
+    if (status !== 0) die('could not take the screenshots');
+  }
+
+  const play = join(root, 'public/play', slug, pair);
+  const media = join(root, 'public/media', slug, pair);
+  mkdirSync(play, { recursive: true });
+  mkdirSync(media, { recursive: true });
+  copyFileSync(join(dir, 'dist/index.html'), join(play, 'index.html'));
+  copyFileSync(join(dir, 'dist/world.glb'), join(play, 'world.glb'));
+  copyFileSync(join(shots, 'lit/view-1.png'), join(media, 'poster.png'));
+  copyFileSync(join(shots, 'lit/sheet.png'), join(media, 'views.png'));
+  copyFileSync(join(shots, 'clay/sheet.png'), join(media, 'clay.png'));
+
+  if (spawnSync(process.execPath, [join(root, 'scripts/new.mjs'), 'run', slug, model, harness], { stdio: 'inherit' }).status !== 0) die('could not write the run file');
+  const kit = JSON.parse(readFileSync(join(dir, 'kit.json'), 'utf8'));
+  const machine = existsSync(join(dir, 'machine.json')) ? JSON.parse(readFileSync(join(dir, 'machine.json'), 'utf8')) : {};
+  const specs = [machine.cpu, machine.ramGB && `${machine.ramGB} GB`, machine.cycles?.device ?? 'no gpu for blender', machine.os].filter(Boolean).join(', ');
+  const md = readFileSync(entry, 'utf8')
+    .replace(/^startingPoint: .*$/m, () => `startingPoint: ${JSON.stringify(`the ${slug} kit at ${kit.version}, in its own folder outside the repo. ${specs}.`)}`)
+    .replace(
+      /^artifacts: \[\]$/m,
+      () => `artifacts:
+  - type: game
+    src: /play/${slug}/${pair}/index.html
+    poster: /media/${slug}/${pair}/poster.png
+  - type: image
+    src: /media/${slug}/${pair}/views.png
+    alt: the six fixed views
+  - type: image
+    src: /media/${slug}/${pair}/clay.png
+    alt: the six fixed views in clay
+  - type: model3d
+    src: /play/${slug}/${pair}/world.glb`,
+    );
+  writeFileSync(entry, md);
+  console.log(`\n✓ collected. still to fill in by hand, from the harness's log: harnessVersion, mode, minutes, usage, any nudges.
+  ${relative(root, entry)}`);
+}

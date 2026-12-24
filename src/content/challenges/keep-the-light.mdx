@@ -92,10 +92,12 @@ the drawing is the only art anyone gets. everything else is made from code.
 ## setup
 
 - every run happens on the same laptop: a framework 16 on windows, one run at a time.
-- `npm run kit keep-the-light <new folder>` copies the starter kit out of this repo, so nobody reads the rubric or someone else's lighthouse. then `doctor` checks that blender and the browser are really on the gpu.
+- `npm run kit keep-the-light <model> <harness>` makes a folder outside this repo with only the starter kit in it, checks that blender and the browser are really on the gpu, and copies the prompt. nobody gets pointed at the rubric or someone else's lighthouse.
+- every harness on its defaults: no personal instructions, plugins, mcp servers or memory. approvals off. whatever it ships with, like subagents or web search, stays on.
+- the first complete run counts. no picking the best of three.
 - same kit for everyone: blender 5.3.1 as a python module, three.js, and commands to render, screenshot, measure and pack.
 - one prompt. if a run stalls or stops early, the only nudge is `keep going`, and it gets recorded. no time or cost cap, both get published.
-- `dist/index.html` gets copied to `public/play/keep-the-light/<run>/`, and `world.glb` next to it.
+- nothing gets published until the whole batch is done, so nobody can look up the others.
 
 ## scoring pass
 

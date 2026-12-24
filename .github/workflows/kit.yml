@@ -13,6 +13,9 @@ jobs:
   keep-the-light:
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      KIT_RUNS: ${{ github.workspace }}\..\smoke runs
+      KIT_ALLOW_PROBLEMS: 1
     defaults:
       run:
         shell: pwsh
@@ -26,15 +29,18 @@ jobs:
           python-version: '3.13'
       - name: copy the kit, set it up, run doctor
         run: |
-          npm run kit keep-the-light "$env:RUNNER_TEMP\smoke run"
-          $m = Get-Content "$env:RUNNER_TEMP\smoke run\machine.json" | ConvertFrom-Json
+          npm run kit keep-the-light claude-opus-5-5 claude-code
+          if ($LASTEXITCODE) { throw 'kit failed' }
+          $dir = (Get-ChildItem $env:KIT_RUNS)[0].FullName + '\keep-the-light'
+          "RUN_DIR=$dir" >> $env:GITHUB_ENV
+          if ((Get-Clipboard -Raw).Trim() -notmatch '(?s)^Build "keep the light".*untested\.$') { throw 'the prompt is not on the clipboard' }
+          $m = Get-Content "$dir\machine.json" | ConvertFrom-Json
           if (-not $m.cycles.cpuSeconds) { throw 'blender did not render' }
           if (-not $m.browser.renderer) { throw 'the test page did not run' }
-          $global:LASTEXITCODE = 0
       - name: build, render, pack and shoot a throwaway scene
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          Set-Location "$env:RUNNER_TEMP\smoke run"
+          Set-Location $env:RUN_DIR
           New-Item -ItemType Directory src | Out-Null
           Copy-Item "$env:GITHUB_WORKSPACE\kits\keep-the-light\smoke\*" src
           node kit.mjs blender src/build.py
@@ -43,3 +49,10 @@ jobs:
           node kit.mjs shoot --steps "1 shot:a 2 shot:b"
           node kit.mjs fps --views 1
           foreach ($f in 'shots/world-Lens_-clay.png', 'shots/sheet.png') { if (-not (Test-Path $f)) { throw "missing $f" } }
+      - name: collect it as a run and build the site with it
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm run kit collect keep-the-light claude-opus-5-5 claude-code
+          npm ci
+          npm run build
+          if (-not (Test-Path dist/runs/keep-the-light/claude-opus-5-5--claude-code/index.html)) { throw 'no run page' }

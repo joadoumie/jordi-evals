@@ -44,8 +44,10 @@ cd <the path it prints>     # every command from here on runs in there
 ## Starter kits
 
 - A challenge that needs tools or art has a kit in `kits/<challenge>/`. Only `files/` is given to the model under test. Whatever makes or tests those files sits next to it.
-- `npm run kit <challenge> <new folder>` copies the kit out of the repo, installs it and runs its checks. The run happens in that folder, never in this repo.
-- Once a challenge has a run, its kit and prompt are frozen: a change makes the runs incomparable. Put `kit.json` and `machine.json` from the run folder in the run's `startingPoint`.
+- `npm run kit <challenge> <model> <harness>` copies the kit to its own folder in `~/kit-runs`, installs it, runs its checks and puts the prompt on the clipboard. The run happens in that folder, never in this repo.
+- `npm run kit collect <challenge> <model> <harness>` brings a finished build back: the page, the model, screenshots and a run file. Run it from the run's worktree.
+- Runs are hidden from each other, not locked away. If you are the model under test, stay in your folder. Don't merge a run until the whole batch is done, because the site is public.
+- Once a challenge has a run, its kit and prompt are frozen: a change makes the runs incomparable.
 - The `Kit` workflow tests kits on Windows.
 
 ## Media

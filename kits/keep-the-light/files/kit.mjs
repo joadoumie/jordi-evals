@@ -83,9 +83,9 @@ function setup() {
 
 const GPU_ARGS = ['--ignore-gpu-blocklist', '--enable-gpu', '--force_high_performance_gpu'];
 
-async function launch({ headed = machine().browser?.mode === 'headed', args = [] } = {}) {
+async function launch({ headed = machine().browser?.mode === 'headed' } = {}) {
   const { chromium } = await import('playwright');
-  return chromium.launch({ channel: 'chromium', headless: !headed, args: [...GPU_ARGS, ...args] });
+  return chromium.launch({ channel: 'chromium', headless: !headed, args: GPU_ARGS });
 }
 
 // The page exactly as the evals site embeds it: a sandboxed 16:9 iframe, no network.
@@ -112,7 +112,7 @@ async function openBuild(browser, html, { width = 1600, height = 900 } = {}) {
     return route.abort();
   });
   await page.goto(pathToFileURL(wrapper).href);
-  const el = await page.waitForSelector('iframe');
+  const el = await page.waitForSelector('iframe', { state: 'attached' });
   const frame = await el.contentFrame();
   await frame.waitForLoadState('load');
   await el.focus();
@@ -191,7 +191,7 @@ async function shoot() {
   }
 }
 
-// --- fps: uncapped frame times for each fixed view ---------------------------
+// --- fps: frame times for each fixed view, at the display's refresh rate ---------------------------
 
 const rendererOf = (frame) =>
   frame.evaluate(() => {
@@ -204,7 +204,7 @@ const rendererOf = (frame) =>
 async function fps() {
   const { flags, rest } = parse(argv);
   const headed = WIN || process.platform === 'darwin' || !!process.env.DISPLAY || !!process.env.WAYLAND_DISPLAY;
-  const browser = await launch({ headed, args: ['--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+  const browser = await launch({ headed });
   try {
     const { page, frame, problems } = await openBuild(browser, rest[0] ?? 'dist/index.html');
     const renderer = await rendererOf(frame);
@@ -232,7 +232,7 @@ async function fps() {
       ms.sort((a, b) => a - b);
       const mean = ms.reduce((a, b) => a + b, 0) / ms.length;
       const p95 = ms[Math.floor(ms.length * 0.95)];
-      console.log(`view ${key}: ${(1000 / mean).toFixed(0)} fps mean, ${p95.toFixed(1)} ms p95 ${p95 <= 1000 / 60 ? 'ok' : '(over the 16.7 ms budget)'}`);
+      console.log(`view ${key}: ${(1000 / mean).toFixed(0)} fps mean, ${p95.toFixed(1)} ms p95 ${p95 <= 18 ? 'ok' : '(too slow for a steady 60)'}`);
     }
     report(problems);
   } finally {

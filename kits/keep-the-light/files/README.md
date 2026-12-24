@@ -67,7 +67,7 @@ Example: `node kit.mjs shoot --steps "2 hold:w:1500 e wait:500 shot:inside"`
 
 ### `node kit.mjs fps [dist/index.html]`
 
-Measures real frame times at 1600x900 for views `1` to `6`, with vsync off. It opens a window for about 20 seconds.
+Measures real frame times at 1600x900 for views `1` to `6`. The display's refresh rate is the ceiling. It opens a window for about 20 seconds.
 
 ## good to know
 

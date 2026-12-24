@@ -5,7 +5,7 @@ import Media from '../../../components/Media.astro';
 import { loadChallenges, loadRuns, isScored, type RunView } from '../../../lib/data';
 import { day, fmt, ordinal, MAX } from '../../../lib/scores';
 import { url } from '../../../lib/url';
-import { usageLines, usageTokens } from '../../../lib/usage';
+import { otherLines, usageLines, usageTokens } from '../../../lib/usage';
 
 export async function getStaticPaths() {
   const runs = await loadRuns();
@@ -153,6 +153,9 @@ const metaLine = [
                   <span class="usd">{money(l.usd)}</span>
                 </dd>
               </div>
+            ))}
+            {otherLines(u).map((l) => (
+              <div><dt>{l.k}</dt><dd>{n(l.tokens)}<span class="usd">{money(l.usd)}</span></dd></div>
             ))}
             <div class="sum"><dt>total</dt><dd>{n(usageTokens(u))}<span class="usd">{money(run.cost ?? 0)}</span></dd></div>
           </dl>

@@ -73,8 +73,8 @@ const artifact = z.discriminatedUnion('type', [
 const tokens = z.number().int().nonnegative();
 const usd = z.number().nonnegative();
 
-// Every token class the run was billed for, summed across all its API calls.
-const usage = z.object({
+// Every token class one model was billed for, summed across all its API calls.
+const modelUsage = z.object({
   // API requests / model responses in the run
   calls: tokens.optional(),
   // uncached input tokens
@@ -89,6 +89,12 @@ const usage = z.object({
   reasoning: tokens.optional(),
   // $ per million tokens, the list prices the cost is computed at
   rates: z.object({ input: usd, cacheWrite: usd.optional(), cacheRead: usd.optional(), output: usd }),
+});
+
+const usage = modelUsage.extend({
+  // other models the harness called on its own (a small one for subagents, say), and
+  // long-context calls of the same model that are billed at a higher rate
+  others: z.array(modelUsage.extend({ model: z.string() })).default([]),
   // where the rates came from
   ratesSource: z.url().optional(),
   // what's left out or approximated, e.g. a subagent or an unlogged compaction

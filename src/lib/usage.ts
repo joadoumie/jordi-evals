@@ -12,8 +12,10 @@ export interface UsageLine {
 
 const usd = (tokens: number, rate = 0) => (tokens * rate) / 1e6;
 
-/** One line per billed token class, in billing order. */
-export function usageLines(u: Usage): UsageLine[] {
+type ModelUsage = Omit<Usage, 'others'>;
+
+/** One line per billed token class, in billing order. The main model only. */
+export function usageLines(u: ModelUsage): UsageLine[] {
   const lines: UsageLine[] = [
     { k: 'input', tokens: u.input, rate: u.rates.input, usd: usd(u.input, u.rates.input) },
     { k: 'cache writes', tokens: u.cacheWrite, rate: u.rates.cacheWrite, usd: usd(u.cacheWrite, u.rates.cacheWrite) },
@@ -24,14 +26,22 @@ export function usageLines(u: Usage): UsageLine[] {
   return lines.filter((l) => l.k !== 'cache writes' || l.tokens > 0 || l.rate != null);
 }
 
-export const usageTokens = (u: Usage) => u.input + u.cacheWrite + u.cacheRead + u.output;
-export const usageCost = (u: Usage) => usageLines(u).reduce((a, l) => a + l.usd, 0);
+const tokens = (u: ModelUsage) => u.input + u.cacheWrite + u.cacheRead + u.output;
+const cost = (u: ModelUsage) => usageLines(u).reduce((a, l) => a + l.usd, 0);
+
+/** One line per other model the harness called. */
+export const otherLines = (u: Usage) => u.others.map((o) => ({ k: o.model, tokens: tokens(o), usd: cost(o) }));
+
+export const usageTokens = (u: Usage) => [u, ...u.others].reduce((a, m) => a + tokens(m), 0);
+export const usageCost = (u: Usage) => [u, ...u.others].reduce((a, m) => a + cost(m), 0);
 
 /** Problems with a usage block that the schema alone can't catch. */
 export function usageErrors(u: Usage): string[] {
   const e: string[] = [];
-  if (u.cacheWrite > 0 && u.rates.cacheWrite == null) e.push('usage.cacheWrite is set but rates.cacheWrite is missing');
-  if (u.cacheRead > 0 && u.rates.cacheRead == null) e.push('usage.cacheRead is set but rates.cacheRead is missing');
-  if (u.reasoning != null && u.reasoning > u.output) e.push('usage.reasoning is part of output, so it cannot exceed it');
+  for (const m of [u, ...u.others]) {
+    if (m.cacheWrite > 0 && m.rates.cacheWrite == null) e.push('usage.cacheWrite is set but rates.cacheWrite is missing');
+    if (m.cacheRead > 0 && m.rates.cacheRead == null) e.push('usage.cacheRead is set but rates.cacheRead is missing');
+    if (m.reasoning != null && m.reasoning > m.output) e.push('usage.reasoning is part of output, so it cannot exceed it');
+  }
   return e;
 }

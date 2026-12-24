@@ -4,7 +4,7 @@ name: Kit
 # doctor is expected to complain about that, and only that.
 on:
   push:
-    paths: ['kits/**', 'scripts/kit.mjs', '.github/workflows/kit.yml']
+    paths: ['kits/**', 'scripts/**', '.github/workflows/kit.yml']
 
 permissions:
   contents: read
@@ -27,6 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - run: npm test
       - name: copy the kit, set it up, run doctor
         run: |
           npm run kit keep-the-light claude-opus-5-5 claude-code
@@ -52,6 +53,7 @@ jobs:
       - name: collect it as a run and build the site with it
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          node kits/keep-the-light/smoke/fake-log.mjs $env:RUN_DIR
           npm run kit collect keep-the-light claude-opus-5-5 claude-code
           npm ci
           npm run build

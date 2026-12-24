@@ -8,6 +8,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync,
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readRun } from './harness-log.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -32,8 +33,9 @@ const pair = `${model}--${harness}`;
 const id = createHash('sha256').update(`${slug}/${pair}`).digest('hex').slice(0, 10);
 const runs = resolve(process.env.KIT_RUNS ?? join(homedir(), 'kit-runs'));
 const dir = join(runs, id, slug);
+const cursorLog = join(runs, id, 'cursor.jsonl');
 
-if (collecting) collect();
+if (collecting) await collect();
 else start();
 
 function start() {
@@ -51,6 +53,7 @@ function start() {
     const version = git('log', '-1', '--format=%h', '--', `kits/${slug}`) + dirty;
     spawnSync('git', ['init', '-q'], { cwd: dir }); // some harnesses refuse to work outside a git repo
     writeFileSync(join(dir, 'kit.json'), JSON.stringify({ kit: slug, version, created: new Date().toISOString() }, null, 2) + '\n');
+    if (harness === 'cursor') watchCursor();
     console.log(`✓ new folder: ${dir}`);
   }
 
@@ -74,6 +77,25 @@ function start() {
   3. when it's done: npm run kit collect ${slug} ${model} ${harness}`);
 }
 
+// Cursor doesn't store token counts, but it does pass them to hooks. Log those next to the run.
+function watchCursor() {
+  const hooks = join(dir, '.cursor');
+  mkdirSync(hooks, { recursive: true });
+  const command = 'node .cursor/log.mjs';
+  const events = ['beforeSubmitPrompt', 'afterAgentResponse', 'afterShellExecution', 'afterFileEdit', 'stop'];
+  writeFileSync(join(hooks, 'hooks.json'), JSON.stringify({ version: 1, hooks: Object.fromEntries(events.map((e) => [e, [{ command }]])) }, null, 2) + '\n');
+  writeFileSync(
+    join(hooks, 'log.mjs'),
+    `// Records timing and token counts for the eval. Not part of the task.
+import { appendFileSync, readFileSync } from 'node:fs';
+const event = JSON.parse(readFileSync(0, 'utf8').replace(/^\\uFEFF/, ''));
+for (const big of ['output', 'edits']) delete event[big];
+appendFileSync(new URL('../../cursor.jsonl', import.meta.url), JSON.stringify({ at: Date.now(), event }) + '\\n');
+console.log(event.hook_event_name === 'beforeSubmitPrompt' ? '{"continue":true}' : '{}');
+`,
+  );
+}
+
 function prompt() {
   const lines = readFileSync(join(root, 'src/content/challenges', `${slug}.mdx`), 'utf8').split(/\r?\n/);
   const from = lines.indexOf('prompt: |') + 1;
@@ -92,11 +114,19 @@ function copy(text) {
   return spawnSync(bin, flags, { input: text, stdio: ['pipe', 'ignore', 'ignore'] }).status === 0;
 }
 
-function collect() {
+async function collect() {
   const entry = join(root, 'src/content/runs', slug, `${pair}.md`);
   if (!existsSync(join(dir, 'kit.json'))) die(`no run for ${pair}. it would be in ${dir}`);
   if (existsSync(entry)) die(`${relative(root, entry)} already exists`);
   for (const f of ['dist/index.html', 'dist/world.glb']) if (!existsSync(join(dir, f))) die(`the run didn't leave a ${f}`);
+
+  const kit = JSON.parse(readFileSync(join(dir, 'kit.json'), 'utf8'));
+  const log = await readRun(harness, model, { id, since: Date.parse(kit.created), log: cursorLog }).catch((e) => die(e.message));
+  const [first, ...later] = log.prompts;
+  const plain = (text) => text.replace(/\s+/g, ' ').trim();
+  const changed = plain(first.text) !== plain(prompt());
+  const mode = [later.length ? `one prompt and ${later.length} nudge${later.length > 1 ? 's' : ''}` : 'one prompt', ...log.mode].join(', ');
+  console.log(`✓ read the ${harness} log: ${log.minutes ?? '?'} min, ${mode}`);
 
   // The same six views for every run, lit and in clay, plus the thumbnail.
   const shots = join(dir, 'shots', 'collect');
@@ -116,28 +146,62 @@ function collect() {
   copyFileSync(join(shots, 'lit/sheet.png'), join(media, 'views.png'));
   copyFileSync(join(shots, 'clay/sheet.png'), join(media, 'clay.png'));
 
-  if (spawnSync(process.execPath, [join(root, 'scripts/new.mjs'), 'run', slug, model, harness], { stdio: 'inherit' }).status !== 0) die('could not write the run file');
-  const kit = JSON.parse(readFileSync(join(dir, 'kit.json'), 'utf8'));
   const machine = existsSync(join(dir, 'machine.json')) ? JSON.parse(readFileSync(join(dir, 'machine.json'), 'utf8')) : {};
   const specs = [machine.cpu, machine.ramGB && `${machine.ramGB} GB`, machine.cycles?.device ?? 'no gpu for blender', machine.os].filter(Boolean).join(', ');
-  const md = readFileSync(entry, 'utf8')
-    .replace(/^startingPoint: .*$/m, () => `startingPoint: ${JSON.stringify(`the ${slug} kit at ${kit.version}, in its own folder outside the repo. ${specs}.`)}`)
-    .replace(
-      /^artifacts: \[\]$/m,
-      () => `artifacts:
-  - type: game
-    src: /play/${slug}/${pair}/index.html
-    poster: /media/${slug}/${pair}/poster.png
-  - type: image
-    src: /media/${slug}/${pair}/views.png
-    alt: the six fixed views
-  - type: image
-    src: /media/${slug}/${pair}/clay.png
-    alt: the six fixed views in clay
-  - type: model3d
-    src: /play/${slug}/${pair}/world.glb`,
-    );
-  writeFileSync(entry, md);
-  console.log(`\n✓ collected. still to fill in by hand, from the harness's log: harnessVersion, mode, minutes, usage, any nudges.
-  ${relative(root, entry)}`);
+  const day = new Date(first.at);
+  const data = {
+    challenge: slug,
+    model,
+    harness,
+    date: [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, '0')).join('-'),
+    ...(log.version && { harnessVersion: log.version }),
+    mode,
+    startingPoint: `the ${slug} kit at ${kit.version}, in its own folder outside the repo. ${specs}.`,
+    ...(changed && { prompt: first.text }),
+    nudges: later.map(({ text }) => ({ text })),
+    stats: { ...(log.minutes && { minutes: log.minutes }), interventions: later.length, ...(log.usage && { usage: log.usage }) },
+    artifacts: [
+      { type: 'game', src: `/play/${slug}/${pair}/index.html`, poster: `/media/${slug}/${pair}/poster.png` },
+      { type: 'image', src: `/media/${slug}/${pair}/views.png`, alt: 'the six fixed views' },
+      { type: 'image', src: `/media/${slug}/${pair}/clay.png`, alt: 'the six fixed views in clay' },
+      { type: 'model3d', src: `/play/${slug}/${pair}/world.glb` },
+    ],
+  };
+  const closing = log.closing ? `its closing report, verbatim:\n\n~~~~text\n${log.closing}\n~~~~\n` : '';
+  mkdirSync(dirname(entry), { recursive: true });
+  writeFileSync(
+    entry,
+    `---
+# read from the ${harness} log by \`npm run kit collect\`
+${yaml(data)}
+
+# --- jordi's verdict: leave these out until scored ---
+# scores:
+${rubricKeys().map((k) => `#   ${k}: 0`).join('\n')}
+# verdict: one line. what would you tell a friend?
+---
+
+${closing}`,
+  );
+  console.log(`\n✓ collected: ${relative(root, entry)}`);
+  if (changed) console.log('! the first message was not the challenge prompt. the run records what was really sent.');
+  if (log.missing.length || !log.minutes) console.log(`! ${harness} did not log ${[...log.missing, !log.minutes && 'the time'].filter(Boolean).join(' or ')}, so the page leaves it out.`);
+}
+
+function rubricKeys() {
+  const source = readFileSync(join(root, 'src/content/challenges', `${slug}.mdx`), 'utf8');
+  return [...source.matchAll(/^\s*- key:\s*([a-z0-9-]+)/gm)].map((m) => m[1]);
+}
+
+// Just enough yaml. json strings and numbers are valid yaml.
+function yaml(value, indent = '') {
+  if (Array.isArray(value)) return value.map((v) => `${indent}- ${yaml(v, `${indent}  `).trimStart()}`).join('\n');
+  return Object.entries(value)
+    .map(([k, v]) => {
+      if (Array.isArray(v) && !v.length) return `${indent}${k}: []`;
+      if (v && typeof v === 'object') return `${indent}${k}:\n${yaml(v, `${indent}  `)}`;
+      if (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v)) return `${indent}${k}: ${v}`;
+      return `${indent}${k}: ${JSON.stringify(v)}`;
+    })
+    .join('\n');
 }
